@@ -9,6 +9,7 @@ import (
 
 	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
 	telegram "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/bot/in/telegram"
@@ -109,15 +110,6 @@ func TestRunnerRun(t *testing.T) {
 		wantErr         error
 		wantErrContains string
 	}{
-		{
-			name: "nil context",
-			setupCtx: func() context.Context {
-				return nil
-			},
-			skipGetUpdates:  true,
-			wantStopCalls:   0,
-			wantErrContains: "context is nil",
-		},
 		{
 			name:            "get updates error",
 			setupCtx:        context.Background,
@@ -226,7 +218,7 @@ func TestRunnerRun(t *testing.T) {
 			}
 
 			if tt.expectDispatch {
-				dispatcher.On("Dispatch", expectedIncomingFromUpdate(&tt.updates[0])).
+				dispatcher.On("Dispatch", mock.Anything, expectedIncomingFromUpdate(&tt.updates[0])).
 					Return(tt.dispatchOut, tt.dispatchErr).
 					Once()
 			}

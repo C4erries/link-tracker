@@ -1,16 +1,40 @@
 package handlers
 
 import (
+	"context"
+	"errors"
+
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/bot/command"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
 	telegram "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/bot/in/telegram"
 )
 
-type StartHandler struct{}
+const startResponseText = "Привет!\nИспользуй /help, чтобы узнать все команды."
 
-func NewStartHandler() *StartHandler {
-	return &StartHandler{}
+var ErrRegisterChatUseCaseNil = errors.New("register chat use case is nil")
+
+type RegisterChatUseCase interface {
+	Handle(ctx context.Context, cmd command.RegisterChatCommand) error
 }
 
-func (h *StartHandler) Handle(im telegram.IncomingMessage) (telegram.OutgoingMessage, error) {
-	text := "Привет!\nИспользуй /help, чтобы узнать все команды."
-	return telegram.OutgoingMessage{ChatID: im.ChatID, Text: text}, nil
+type StartHandler struct {
+	registerChatUseCase RegisterChatUseCase
+}
+
+func NewStartHandler(registerChatUseCase RegisterChatUseCase) (*StartHandler, error) {
+	if registerChatUseCase == nil {
+		return nil, ErrRegisterChatUseCaseNil
+	}
+
+	return &StartHandler{
+		registerChatUseCase: registerChatUseCase,
+	}, nil
+}
+
+func (h *StartHandler) Handle(ctx context.Context, im telegram.IncomingMessage) (telegram.OutgoingMessage, error) {
+	if err := h.registerChatUseCase.Handle(ctx, command.RegisterChatCommand{ChatID: domain.ChatID(im.ChatID)}); err != nil {
+		return telegram.OutgoingMessage{}, err
+	}
+
+	return telegram.OutgoingMessage{ChatID: im.ChatID, Text: startResponseText}, nil
 }

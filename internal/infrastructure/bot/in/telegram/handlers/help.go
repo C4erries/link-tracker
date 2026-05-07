@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strings"
@@ -20,7 +21,7 @@ func NewHelpHandler(registry *telegram.CommandRegistry) (*HelpHandler, error) {
 	return &HelpHandler{registry: registry}, nil
 }
 
-func (h *HelpHandler) Handle(im telegram.IncomingMessage) (telegram.OutgoingMessage, error) {
+func (h *HelpHandler) Handle(_ context.Context, im telegram.IncomingMessage) (telegram.OutgoingMessage, error) {
 	commands := h.registry.ListCommands()
 	if len(commands) == 0 {
 		return telegram.OutgoingMessage{}, telegram.ErrCommandRegistryEmpty

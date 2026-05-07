@@ -1,0 +1,171 @@
+package metadatahttp
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	nethttp "net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
+)
+
+const (
+	defaultGitHubBaseURL        = "https://api.github.com"
+	defaultStackOverflowBaseURL = "https://api.stackexchange.com/2.3"
+)
+
+var (
+	ErrHTTPClientNil               = errors.New("http client is nil")
+	ErrGitHubBaseURLInvalid        = errors.New("github base url is invalid")
+	ErrStackOverflowBaseURLInvalid = errors.New("stackoverflow base url is invalid")
+	ErrUnsupportedSource           = errors.New("unsupported link source")
+	ErrUnexpectedStatus            = errors.New("unexpected status code")
+	ErrInvalidResponse             = errors.New("invalid response payload")
+)
+
+type HTTPClient interface {
+	Do(req *nethttp.Request) (*nethttp.Response, error)
+}
+
+type Config struct {
+	GitHubBaseURL        string
+	GitHubToken          string
+	StackOverflowBaseURL string
+}
+
+type Fetcher struct {
+	client               HTTPClient
+	gitHubBaseURL        string
+	gitHubToken          string
+	stackOverflowBaseURL string
+}
+
+func NewFetcher(cfg Config, timeout time.Duration) (*Fetcher, error) {
+	if timeout <= 0 {
+		timeout = 5 * time.Second
+	}
+
+	return NewFetcherWithHTTPClient(cfg, &nethttp.Client{Timeout: timeout})
+}
+
+func NewFetcherWithHTTPClient(cfg Config, httpClient HTTPClient) (*Fetcher, error) {
+	if httpClient == nil {
+		return nil, ErrHTTPClientNil
+	}
+
+	gitHubBaseURL, err := normalizeBaseURL(cfg.GitHubBaseURL, defaultGitHubBaseURL, ErrGitHubBaseURLInvalid)
+	if err != nil {
+		return nil, err
+	}
+
+	stackOverflowBaseURL, err := normalizeBaseURL(cfg.StackOverflowBaseURL, defaultStackOverflowBaseURL, ErrStackOverflowBaseURLInvalid)
+	if err != nil {
+		return nil, err
+	}
+
+	return &Fetcher{
+		client:               httpClient,
+		gitHubBaseURL:        gitHubBaseURL,
+		gitHubToken:          strings.TrimSpace(cfg.GitHubToken),
+		stackOverflowBaseURL: stackOverflowBaseURL,
+	}, nil
+}
+
+//nolint:gocritic // interface contract uses value parameter.
+func (f *Fetcher) FetchLastUpdatedAt(ctx context.Context, link domain.TrackedLink) (time.Time, error) {
+	source := link.Source
+	if source == domain.LinkSourceUnknown {
+		var ok bool
+
+		source, ok = detectLinkSource(link.URL)
+		if !ok {
+			return time.Time{}, fmt.Errorf("%w: url=%q", ErrUnsupportedSource, link.URL)
+		}
+	}
+
+	switch source {
+	case domain.LinkSourceGithubRepo:
+		return f.fetchGitHubRepoUpdatedAt(ctx, link.URL)
+	case domain.LinkSourceStackOverflowQuestion:
+		return f.fetchStackOverflowQuestionUpdatedAt(ctx, link.URL)
+	case domain.LinkSourceUnknown:
+		return time.Time{}, fmt.Errorf("%w: source=%q", ErrUnsupportedSource, source)
+	default:
+		return time.Time{}, fmt.Errorf("%w: source=%q", ErrUnsupportedSource, source)
+	}
+}
+
+func normalizeBaseURL(rawURL, fallback string, baseErr error) (string, error) {
+	value := strings.TrimSpace(rawURL)
+	if value == "" {
+		value = fallback
+	}
+
+	parsed, err := url.ParseRequestURI(value)
+	if err != nil {
+		return "", fmt.Errorf("%w: %v", baseErr, err)
+	}
+
+	if parsed.Scheme == "" || parsed.Host == "" {
+		return "", fmt.Errorf("%w: scheme/host are required", baseErr)
+	}
+
+	return parsed.String(), nil
+}
+
+func wrapUnexpectedStatus(operation string, statusCode int, body io.Reader) error {
+	raw, _ := io.ReadAll(io.LimitReader(body, 4*1024))
+
+	payload := strings.TrimSpace(string(raw))
+	if payload == "" {
+		return fmt.Errorf("%w: op=%s status=%d", ErrUnexpectedStatus, operation, statusCode)
+	}
+
+	return fmt.Errorf("%w: op=%s status=%d body=%s", ErrUnexpectedStatus, operation, statusCode, payload)
+}
+
+func detectLinkSource(rawURL string) (domain.LinkSource, bool) {
+	parsed, err := url.ParseRequestURI(strings.TrimSpace(rawURL))
+	if err != nil {
+		return "", false
+	}
+
+	host := strings.TrimPrefix(strings.ToLower(parsed.Hostname()), "www.")
+	segments := pathSegments(parsed.Path)
+
+	switch host {
+	case "github.com":
+		if len(segments) == 2 {
+			return domain.LinkSourceGithubRepo, true
+		}
+	case "stackoverflow.com":
+		if len(segments) >= 2 && (segments[0] == "questions" || segments[0] == "q") {
+			if _, err = strconv.ParseInt(segments[1], 10, 64); err == nil {
+				return domain.LinkSourceStackOverflowQuestion, true
+			}
+		}
+	}
+
+	return "", false
+}
+
+func pathSegments(path string) []string {
+	raw := strings.Split(strings.Trim(path, "/"), "/")
+
+	segments := make([]string, 0, len(raw))
+	for _, part := range raw {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+
+		segments = append(segments, part)
+	}
+
+	return segments
+}

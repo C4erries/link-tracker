@@ -2,14 +2,12 @@ package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"os"
-	"os/signal"
-	"syscall"
 
-	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/di"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/bot/di"
+	appruntime "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/runtime"
 )
 
 func main() {
@@ -26,28 +24,24 @@ func main() {
 }
 
 func run(baseLogger *slog.Logger) error {
-	logger := baseLogger.With(slog.String("component", "bootstrap"))
-
 	container, err := di.NewBotContainer(baseLogger)
 	if err != nil {
 		return fmt.Errorf("build bot container: %w", err)
 	}
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-
-	err = container.Runner.Run(ctx)
-	if err == nil {
-		return nil
-	}
-
-	if errors.Is(err, context.Canceled) {
-		logger.Info(
-			"runner stopped: context canceled",
-		)
-
-		return nil
-	}
-
-	return fmt.Errorf("runner run: %w", err)
+	return appruntime.Run(baseLogger, &appruntime.Spec{
+		RunnerName:      "runner",
+		CanceledMessage: "runner stopped: context canceled",
+		HTTPServer:      container.HTTPServer,
+		GRPCServer:      container.GRPCServer,
+		GRPCAddr:        container.GRPCAddr,
+		PreRun: func(ctx context.Context) error {
+			return container.WaitScrapperReady(
+				ctx,
+				baseLogger.With(slog.String("component", "dependency_waiter")),
+			)
+		},
+		Run:   container.Runner.Run,
+		Close: container.Close,
+	})
 }

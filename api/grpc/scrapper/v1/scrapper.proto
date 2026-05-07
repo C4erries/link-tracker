@@ -1,0 +1,58 @@
+syntax = "proto3";
+
+package link_tracker.scrapper.v1;
+
+option go_package = "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/gen/go/grpc/scrapper/v1;scrapperv1";
+
+import "google/protobuf/empty.proto";
+
+service ScrapperService {
+  rpc RegisterChat(RegisterChatRequest) returns (google.protobuf.Empty);
+  rpc DeleteChat(DeleteChatRequest) returns (google.protobuf.Empty);
+
+  rpc ListLinks(ListLinksRequest) returns (ListLinksResponse);
+  rpc AddLink(AddLinkRequest) returns (LinkResponse);
+  rpc RemoveLink(RemoveLinkRequest) returns (LinkResponse);
+}
+
+message RegisterChatRequest {
+  int64 chat_id = 1;
+}
+
+message DeleteChatRequest {
+  int64 chat_id = 1;
+}
+
+message ListLinksRequest {
+  int64 chat_id = 1;
+}
+
+message AddLinkRequest {
+  int64 chat_id = 1;
+  string link = 2;
+  repeated string tags = 3;
+}
+
+message RemoveLinkRequest {
+  int64 chat_id = 1;
+  string link = 2;
+}
+
+message ListLinksResponse {
+  repeated LinkResponse links = 1;
+  int32 size = 2;
+}
+
+message LinkResponse {
+  int64 id = 1;
+  string url = 2;
+  repeated string tags = 3;
+}
+
+message ApiErrorResponse {
+  string description = 1;
+  string code = 2;
+  string exception_name = 3;
+  string exception_message = 4;
+  repeated string stacktrace = 5;
+}

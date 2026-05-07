@@ -1,0 +1,20 @@
+http:
+  addr: ":8081"
+grpc:
+  addr: ":8091"
+bot:
+  transport: "grpc"
+  timeout_sec: 3
+  http:
+    base_url: "http://localhost:8080"
+  grpc:
+    target: "localhost:8090"
+metadata:
+  timeout_sec: 5
+  github:
+    base_url: ""
+    token: ""
+  stackoverflow:
+    base_url: ""
+scheduler:
+  check_interval_sec: 60

@@ -1,17 +1,19 @@
 package telegram
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 )
 
 type Handler interface {
-	Handle(IncomingMessage) (OutgoingMessage, error)
+	Handle(ctx context.Context, im IncomingMessage) (OutgoingMessage, error)
 }
 
 type Dispatcher struct {
-	registry *CommandRegistry
-	logger   *slog.Logger
+	registry      *CommandRegistry
+	logger        *slog.Logger
+	cancelHandler Handler
 }
 
 func NewDispatcher(logger *slog.Logger, registry *CommandRegistry) (*Dispatcher, error) {
@@ -27,12 +29,18 @@ func NewDispatcher(logger *slog.Logger, registry *CommandRegistry) (*Dispatcher,
 		return nil, fmt.Errorf("validate command registry: %w", err)
 	}
 
-	dispatcher := &Dispatcher{registry: registry, logger: logger}
+	cancelHandler, _ := registry.GetHandler(CommandTypeCancel)
+
+	dispatcher := &Dispatcher{
+		registry:      registry,
+		logger:        logger,
+		cancelHandler: cancelHandler,
+	}
 
 	return dispatcher, nil
 }
 
-func (d *Dispatcher) Dispatch(im IncomingMessage) (OutgoingMessage, error) {
+func (d *Dispatcher) Dispatch(ctx context.Context, im IncomingMessage) (OutgoingMessage, error) {
 	commandType := Parse(im.Text, d.registry)
 
 	d.logger.Debug(
@@ -41,6 +49,19 @@ func (d *Dispatcher) Dispatch(im IncomingMessage) (OutgoingMessage, error) {
 		slog.Int("update_id", im.UpdateID),
 		slog.String("command_type", string(commandType)),
 	)
+
+	if IsCommand(im.Text) && commandType != CommandTypeCancel && d.cancelHandler != nil {
+		if _, err := d.cancelHandler.Handle(ctx, im); err != nil {
+			d.logger.Error(
+				"cancel-before-command failed",
+				slog.Int64("chat_id", im.ChatID),
+				slog.String("command_type", string(commandType)),
+				slog.String("error", err.Error()),
+			)
+
+			return OutgoingMessage{}, err
+		}
+	}
 
 	handler, ok := d.registry.GetHandler(commandType)
 	if !ok {
@@ -58,7 +79,7 @@ func (d *Dispatcher) Dispatch(im IncomingMessage) (OutgoingMessage, error) {
 		commandType = CommandTypeUnknown
 	}
 
-	out, err := handler.Handle(im)
+	out, err := handler.Handle(ctx, im)
 	if err != nil {
 		d.logger.Error(
 			"handler failed",

@@ -10,7 +10,7 @@ import (
 )
 
 type RunnerDispatcher interface {
-	Dispatch(im IncomingMessage) (OutgoingMessage, error)
+	Dispatch(ctx context.Context, im IncomingMessage) (OutgoingMessage, error)
 }
 
 type RunnerClient interface {
@@ -47,10 +47,6 @@ func NewRunner(logger *slog.Logger, client RunnerClient, dispatcher RunnerDispat
 }
 
 func (r *Runner) Run(ctx context.Context) error {
-	if ctx == nil {
-		return errors.New("context is nil")
-	}
-
 	updates, err := r.client.GetUpdates(0)
 	if err != nil {
 		return fmt.Errorf("get updates: %w", err)
@@ -81,7 +77,7 @@ func (r *Runner) Run(ctx context.Context) error {
 				slog.Int("message_id", update.Message.MessageID),
 			)
 
-			out, err := r.dispatcher.Dispatch(im)
+			out, err := r.dispatcher.Dispatch(ctx, im)
 			if err != nil {
 				r.logger.Error(
 					"dispatch message error",

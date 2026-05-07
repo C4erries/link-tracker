@@ -11,9 +11,25 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/bot/command"
 	telegram "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/bot/in/telegram"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/bot/in/telegram/handlers"
 )
+
+type blackboxProvideTrackURLStub struct{}
+
+func (s blackboxProvideTrackURLStub) Handle(
+	_ context.Context,
+	_ command.ProcessTrackInputCommand,
+) (command.ProcessTrackInputResult, error) {
+	return command.ProcessTrackInputResult{Status: command.ProcessTrackInputStatusNoActiveFlow}, nil
+}
+
+type blackboxRegisterChatStub struct{}
+
+func (s blackboxRegisterChatStub) Handle(_ context.Context, _ command.RegisterChatCommand) error {
+	return nil
+}
 
 type blackboxClient struct {
 	updates tgbotapi.UpdatesChannel
@@ -63,7 +79,7 @@ func TestBlackBoxBotScenarios(t *testing.T) {
 			name:       "start command",
 			updateText: "/start",
 			wantContains: []string{
-				"Привет!",
+				"/help",
 			},
 		},
 		{
@@ -88,12 +104,19 @@ func TestBlackBoxBotScenarios(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			startHandler := handlers.NewStartHandler()
+			startHandler, err := handlers.NewStartHandler(blackboxRegisterChatStub{})
+			require.NoError(t, err)
 
 			registry := telegram.NewCommandRegistry()
-			unknownHandler := handlers.NewUnknownHandler()
+
+			unknownHandler, err := handlers.NewUnknownHandler(
+				blackboxProvideTrackURLStub{},
+			)
+			require.NoError(t, err)
+
 			helpHandler, err := handlers.NewHelpHandler(registry)
 			require.NoError(t, err)
+
 			require.NoError(t, registry.Register(telegram.CommandTypeStart, telegram.CommandSpec{Description: "start"}, startHandler))
 			require.NoError(t, registry.Register(telegram.CommandTypeHelp, telegram.CommandSpec{Description: "help"}, helpHandler))
 			require.NoError(t, registry.SetUnknownHandler(unknownHandler))

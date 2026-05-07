@@ -8,6 +8,10 @@ const (
 	CommandTypeUnknown CommandType = "unknown"
 	CommandTypeStart   CommandType = "start"
 	CommandTypeHelp    CommandType = "help"
+	CommandTypeList    CommandType = "list"
+	CommandTypeTrack   CommandType = "track"
+	CommandTypeUntrack CommandType = "untrack"
+	CommandTypeCancel  CommandType = "cancel"
 )
 
 type CommandSpec struct {

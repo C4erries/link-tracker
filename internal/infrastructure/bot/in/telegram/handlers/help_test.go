@@ -1,6 +1,7 @@
 package handlers_test
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -35,7 +36,7 @@ func TestHelpHandlerHandle(t *testing.T) {
 
 			h, err := handlers.NewHelpHandler(registry)
 			require.NoError(t, err)
-			out, err := h.Handle(tt.in)
+			out, err := h.Handle(context.Background(), tt.in)
 
 			require.NoError(t, err)
 			assert.Equal(t, tt.in.ChatID, out.ChatID)

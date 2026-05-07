@@ -1,0 +1,6 @@
+package: bothttp
+output: gen.go
+generate:
+  client: true
+  models: true
+

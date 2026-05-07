@@ -1,16 +1,96 @@
-with-expecter: true
-issue-845-fix: true
-resolve-type-alias: false
-disable-version-string: true
+template: testify
+template-data:
+  unroll-variadic: true
 
 packages:
+  gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application:
+    config:
+      dir: internal/application/mocks
+      pkgname: mocks
+      structname: "{{.InterfaceName}}"
+      filename: "{{.InterfaceName | snakecase}}.go"
+    interfaces:
+      Tx: {}
+
+  gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/bot/ports:
+    config:
+      dir: internal/application/bot/ports/mocks
+      pkgname: mocks
+      structname: "{{.InterfaceName}}"
+      filename: "{{.InterfaceName | snakecase}}.go"
+    interfaces:
+      TrackRepository: {}
+      ScrapperGateway: {}
+
+  gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/bot/command:
+    config:
+      dir: internal/application/bot/command/mocks
+      pkgname: mocks
+      structname: "{{.InterfaceName}}"
+      filename: "{{.InterfaceName | snakecase}}.go"
+    interfaces:
+      ProcessTrackInputProvideURLUseCase: {}
+      ProcessTrackInputProvideTagsUseCase: {}
+      
+  gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/bot/query:
+    config:
+      dir: internal/application/bot/query/mocks
+      pkgname: mocks
+      structname: "{{.InterfaceName}}"
+      filename: "{{.InterfaceName | snakecase}}.go"
+    interfaces:
+      TrackedLinksQueryGateway: {}
+
+  gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/ports:
+    config:
+      dir: internal/application/scrapper/ports/mocks
+      pkgname: mocks
+      structname: "{{.InterfaceName}}"
+      filename: "{{.InterfaceName | snakecase}}.go"
+    interfaces:
+      Repository: {}
+      LinkMetadataFetcher: {}
+      LinkUpdateSender: {}
+
   gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/bot/in/telegram:
     config:
       dir: internal/infrastructure/bot/in/telegram/mocks
-      outpkg: mocks
+      pkgname: mocks
+      structname: "{{.InterfaceName}}"
       filename: "{{.InterfaceName | snakecase}}.go"
-      mockname: "{{.InterfaceName}}"
     interfaces:
-      BotAPI: {}
       RunnerClient: {}
       RunnerDispatcher: {}
+
+  gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/bot/in/telegram/handlers:
+    config:
+      dir: internal/infrastructure/bot/in/telegram/handlers/mocks
+      pkgname: mocks
+      structname: "{{.InterfaceName}}"
+      filename: "{{.InterfaceName | snakecase}}.go"
+    interfaces:
+      RegisterChatUseCase: {}
+      StartTrackUseCase: {}
+      EnsureChatRegisteredUseCase: {}
+      TrackProvideTrackURLUseCase: {}
+      ListTrackedLinksQuery: {}
+      UntrackUseCase: {}
+      ProcessTrackInputUseCase: {}
+
+  gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/bot/in/http:
+    config:
+      dir: internal/infrastructure/bot/in/http/mocks
+      pkgname: mocks
+      structname: "{{.InterfaceName}}"
+      filename: "{{.InterfaceName | snakecase}}.go"
+    interfaces:
+      NotifyLinkUpdateUseCase: {}
+
+  gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/bot/clients/telegram:
+    config:
+      dir: internal/infrastructure/bot/clients/telegram/mocks
+      pkgname: mocks
+      structname: "{{.InterfaceName}}"
+      filename: "{{.InterfaceName | snakecase}}.go"
+    interfaces:
+      BotAPI: {}

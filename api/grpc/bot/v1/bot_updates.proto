@@ -1,0 +1,26 @@
+syntax = "proto3";
+
+package link_tracker.bot.v1;
+
+option go_package = "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/gen/go/grpc/bot/v1;botv1";
+
+import "google/protobuf/empty.proto";
+
+service BotUpdatesService {
+  rpc SendLinkUpdate(LinkUpdate) returns (google.protobuf.Empty);
+}
+
+message LinkUpdate {
+  int64 id = 1;
+  string url = 2;
+  string description = 3;
+  repeated int64 tg_chat_ids = 4;
+}
+
+message ApiErrorResponse {
+  string description = 1;
+  string code = 2;
+  string exception_name = 3;
+  string exception_message = 4;
+  repeated string stacktrace = 5;
+}

@@ -1,0 +1,17 @@
+.git
+.gitignore
+.vscode
+.idea
+.env
+coverage.out
+*.exe
+*.out
+tmp
+bin
+**/*_test.go
+api
+cmd/agent
+cmd/report
+*.md
+.golangci.yml
+.mockery.yml

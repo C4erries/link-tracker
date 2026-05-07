@@ -1,12 +1,8 @@
 package telegram
 
-type IncomingMessage struct {
-	ChatID   int64
-	Text     string
-	UpdateID int
-}
+import telegramclient "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/bot/clients/telegram"
 
-type OutgoingMessage struct {
-	ChatID int64
-	Text   string
-}
+type (
+	IncomingMessage = telegramclient.IncomingMessage
+	OutgoingMessage = telegramclient.OutgoingMessage
+)

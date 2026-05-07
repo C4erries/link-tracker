@@ -1,6 +1,7 @@
 package telegram_test
 
 import (
+	"context"
 	"errors"
 	"io"
 	"log/slog"
@@ -17,7 +18,7 @@ type staticHandler struct {
 	err  error
 }
 
-func (h staticHandler) Handle(im telegram.IncomingMessage) (telegram.OutgoingMessage, error) {
+func (h staticHandler) Handle(_ context.Context, im telegram.IncomingMessage) (telegram.OutgoingMessage, error) {
 	if h.err != nil {
 		return telegram.OutgoingMessage{}, h.err
 	}
@@ -33,7 +34,7 @@ type customOutHandler struct {
 	err error
 }
 
-func (h customOutHandler) Handle(_ telegram.IncomingMessage) (telegram.OutgoingMessage, error) {
+func (h customOutHandler) Handle(_ context.Context, _ telegram.IncomingMessage) (telegram.OutgoingMessage, error) {
 	if h.err != nil {
 		return telegram.OutgoingMessage{}, h.err
 	}
@@ -45,7 +46,11 @@ func newTestLogger() *slog.Logger {
 	return slog.New(slog.NewTextHandler(io.Discard, nil))
 }
 
-func newRegistryForDispatcherTests(t *testing.T, handlers map[telegram.CommandType]telegram.Handler, setUnknown bool) *telegram.CommandRegistry {
+func newRegistryForDispatcherTests(
+	t *testing.T,
+	handlers map[telegram.CommandType]telegram.Handler,
+	setUnknown bool,
+) *telegram.CommandRegistry {
 	t.Helper()
 
 	registry := telegram.NewCommandRegistry()
@@ -205,7 +210,7 @@ func TestDispatcherDispatch(t *testing.T) {
 			dispatcher, err := telegram.NewDispatcher(newTestLogger(), registry)
 			require.NoError(t, err)
 
-			got, err := dispatcher.Dispatch(tt.input)
+			got, err := dispatcher.Dispatch(context.Background(), tt.input)
 			if tt.wantErr != nil {
 				require.Error(t, err)
 				assert.ErrorIs(t, err, tt.wantErr)
@@ -231,7 +236,7 @@ func TestDispatcherDispatchFixesOutgoingChatID(t *testing.T) {
 	dispatcher, err := telegram.NewDispatcher(newTestLogger(), registry)
 	require.NoError(t, err)
 
-	out, err := dispatcher.Dispatch(telegram.IncomingMessage{
+	out, err := dispatcher.Dispatch(context.Background(), telegram.IncomingMessage{
 		ChatID: 42,
 		Text:   "/start",
 	})

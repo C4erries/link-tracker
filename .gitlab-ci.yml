@@ -50,7 +50,7 @@ integration_test:
   before_script:
     - echo "$CI_JOB_TOKEN" | docker login gitlab.education.tbank.ru:443 -u gitlab-ci-token --password-stdin
   script:
-    - docker pull ${GITLAB_DOCKER_PROXY}/alpine:latest
+    - go test -tags=integration -count=1 ./internal/integration/testcontainers/...
 
 build:
   stage: build
