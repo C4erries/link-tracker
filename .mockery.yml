@@ -1,0 +1,16 @@
+with-expecter: true
+issue-845-fix: true
+resolve-type-alias: false
+disable-version-string: true
+
+packages:
+  gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/bot/in/telegram:
+    config:
+      dir: internal/infrastructure/bot/in/telegram/mocks
+      outpkg: mocks
+      filename: "{{.InterfaceName | snakecase}}.go"
+      mockname: "{{.InterfaceName}}"
+    interfaces:
+      BotAPI: {}
+      RunnerClient: {}
+      RunnerDispatcher: {}
