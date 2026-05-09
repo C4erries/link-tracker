@@ -6,6 +6,8 @@ PROTO_FILES := $(wildcard api/grpc/*/v1/*.proto)
 GO_MODULE := $(shell go list -m)
 COMPOSE := docker compose
 COMPOSE_ENV_FILE :=
+GOLANGCI_LINT_VERSION ?= v2.10
+MOCKERY_VERSION ?= v3.7.0
 
 # Auto-load env vars from .env if file exists
 ifneq (,$(wildcard .env))
@@ -31,6 +33,7 @@ help:
 	@echo   make test - Run all tests with race and coverage
 	@echo   make test-integration - Run integration tests in Docker (Testcontainers)
 	@echo   make generate-grpc - Generate Go gRPC files from proto contracts
+	@echo   make generate-mocks - Generate Mocks with Mockery
 	@echo Modules: $(MODULES)
 
 .PHONY: build
@@ -74,3 +77,7 @@ up:
 .PHONY: generate-grpc
 generate-grpc:
 	@protoc -I . --go_out=. --go_opt=module=$(GO_MODULE) --go-grpc_out=. --go-grpc_opt=module=$(GO_MODULE) $(PROTO_FILES)
+
+.PHONY: generate-mocks
+generate-mocks:
+	go run github.com/vektra/mockery/v3@$(MOCKERY_VERSION)

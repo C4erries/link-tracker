@@ -35,10 +35,7 @@ func run(baseLogger *slog.Logger) error {
 		GRPCServer:      container.GRPCServer,
 		GRPCAddr:        container.GRPCAddr,
 		Run:             container.Runner.Run,
-		Close: func() error {
-			container.Close()
-			return nil
-		},
+		Close:           container.Close,
 	}); err != nil {
 		return fmt.Errorf("run scrapper: %w", err)
 	}

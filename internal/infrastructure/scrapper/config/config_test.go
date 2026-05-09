@@ -14,10 +14,14 @@ import (
 func TestLoad(t *testing.T) {
 	t.Run("loads defaults when file is missing", func(t *testing.T) {
 		t.Setenv(config.ConfigPathEnvKey, filepath.Join(t.TempDir(), "missing.yaml"))
+		t.Setenv("APP_SCRAPPER_BOT_NOTIFICATIONS_KAFKA_BROKERS", "localhost:9092")
 
 		got, err := config.Load()
 		require.NoError(t, err)
 		assert.Equal(t, config.Config{
+			API: config.APIConfig{
+				Transport: config.DefaultAPITransport,
+			},
 			HTTP: config.HTTPConfig{
 				Addr: config.DefaultHTTPAddr,
 			},
@@ -25,13 +29,27 @@ func TestLoad(t *testing.T) {
 				Addr: config.DefaultGRPCAddr,
 			},
 			Bot: config.BotConfig{
-				Transport:  config.DefaultBotTransport,
-				TimeoutSec: config.DefaultBotTimeoutSec,
-				HTTP: config.BotHTTPConfig{
-					BaseURL: config.DefaultBotBaseURL,
-				},
-				GRPC: config.BotGRPCConfig{
-					Target: config.DefaultBotGRPCTarget,
+				Notifications: config.BotNotificationsConfig{
+					Transport:  config.DefaultBotNotificationsTransport,
+					TimeoutSec: config.DefaultBotTimeoutSec,
+					HTTP: config.BotHTTPConfig{
+						BaseURL: config.DefaultBotBaseURL,
+					},
+					GRPC: config.BotGRPCConfig{
+						Target: config.DefaultBotNotificationsGRPCTarget,
+					},
+					Kafka: config.BotKafkaConfig{
+						Brokers: []string{"localhost:9092"},
+						EventTopics: map[string]string{
+							"link-update": config.DefaultBotKafkaTopic,
+						},
+						ClientID:          config.DefaultBotKafkaClientID,
+						DialTimeoutSec:    config.DefaultBotKafkaDialTimeoutSec,
+						WriteTimeoutSec:   config.DefaultBotKafkaWriteTimeoutSec,
+						BatchTimeoutMs:    config.DefaultBotKafkaBatchTimeoutMs,
+						RequiredAcks:      config.DefaultBotKafkaRequiredAcks,
+						SchemaRegistryURL: config.DefaultBotKafkaSchemaRegistryURL,
+					},
 				},
 			},
 			Metadata: config.MetadataConfig{
@@ -41,6 +59,16 @@ func TestLoad(t *testing.T) {
 				CheckIntervalSec: config.DefaultCheckIntervalSec,
 				BatchSize:        config.DefaultBatchSize,
 				Workers:          config.DefaultWorkers,
+				Outbox: config.OutboxConfig{
+					PollIntervalMs:   config.DefaultOutboxPollIntervalMs,
+					BatchSize:        config.DefaultOutboxBatchSize,
+					PublishBatchSize: config.DefaultOutboxPublishBatchSize,
+					Workers:          config.DefaultOutboxWorkers,
+					ReserveTTLSec:    config.DefaultOutboxReserveTTLSec,
+					MaxAttempts:      config.DefaultOutboxMaxAttempts,
+					InitialBackoffMs: config.DefaultOutboxInitialBackoffMs,
+					MaxBackoffMs:     config.DefaultOutboxMaxBackoffMs,
+				},
 			},
 			DB: config.DBConfig{
 				AccessType: config.DefaultDBAccessType,
@@ -55,12 +83,16 @@ func TestLoad(t *testing.T) {
 	t.Run("env overrides yaml", func(t *testing.T) {
 		configFilePath := filepath.Join(t.TempDir(), "scrapper.yaml")
 		writeFile(t, configFilePath, `
+api:
+  transport: grpc
 http:
   addr: ":9101"
 bot:
-  http:
-    base_url: http://localhost:9090
-  timeout_sec: 4
+  notifications:
+    transport: http
+    http:
+      base_url: http://localhost:9090
+    timeout_sec: 4
 metadata:
   timeout_sec: 8
   github:
@@ -72,15 +104,27 @@ scheduler:
   check_interval_sec: 33
   batch_size: 120
   workers: 6
+  outbox:
+    poll_interval_ms: 300
+    batch_size: 42
+    publish_batch_size: 21
+    workers: 3
+    reserve_ttl_sec: 15
+    max_attempts: 7
+    initial_backoff_ms: 150
+    max_backoff_ms: 1200
 `)
 
 		t.Setenv(config.ConfigPathEnvKey, configFilePath)
-		t.Setenv("APP_SCRAPPER_BOT_TIMEOUT_SEC", "12")
+		t.Setenv("APP_SCRAPPER_BOT_NOTIFICATIONS_TIMEOUT_SEC", "12")
 		t.Setenv("APP_SCRAPPER_METADATA_GITHUB_TOKEN", "env-token")
 
 		got, err := config.Load()
 		require.NoError(t, err)
 		assert.Equal(t, config.Config{
+			API: config.APIConfig{
+				Transport: config.TransportGRPC,
+			},
 			HTTP: config.HTTPConfig{
 				Addr: ":9101",
 			},
@@ -88,13 +132,26 @@ scheduler:
 				Addr: config.DefaultGRPCAddr,
 			},
 			Bot: config.BotConfig{
-				Transport:  config.DefaultBotTransport,
-				TimeoutSec: 12,
-				HTTP: config.BotHTTPConfig{
-					BaseURL: "http://localhost:9090",
-				},
-				GRPC: config.BotGRPCConfig{
-					Target: config.DefaultBotGRPCTarget,
+				Notifications: config.BotNotificationsConfig{
+					Transport:  config.TransportHTTP,
+					TimeoutSec: 12,
+					HTTP: config.BotHTTPConfig{
+						BaseURL: "http://localhost:9090",
+					},
+					GRPC: config.BotGRPCConfig{
+						Target: config.DefaultBotNotificationsGRPCTarget,
+					},
+					Kafka: config.BotKafkaConfig{
+						EventTopics: map[string]string{
+							"link-update": config.DefaultBotKafkaTopic,
+						},
+						ClientID:          config.DefaultBotKafkaClientID,
+						DialTimeoutSec:    config.DefaultBotKafkaDialTimeoutSec,
+						WriteTimeoutSec:   config.DefaultBotKafkaWriteTimeoutSec,
+						BatchTimeoutMs:    config.DefaultBotKafkaBatchTimeoutMs,
+						RequiredAcks:      config.DefaultBotKafkaRequiredAcks,
+						SchemaRegistryURL: config.DefaultBotKafkaSchemaRegistryURL,
+					},
 				},
 			},
 			Metadata: config.MetadataConfig{
@@ -111,6 +168,16 @@ scheduler:
 				CheckIntervalSec: 33,
 				BatchSize:        120,
 				Workers:          6,
+				Outbox: config.OutboxConfig{
+					PollIntervalMs:   300,
+					BatchSize:        42,
+					PublishBatchSize: 21,
+					Workers:          3,
+					ReserveTTLSec:    15,
+					MaxAttempts:      7,
+					InitialBackoffMs: 150,
+					MaxBackoffMs:     1200,
+				},
 			},
 			DB: config.DBConfig{
 				AccessType: config.DefaultDBAccessType,
@@ -124,6 +191,7 @@ scheduler:
 
 	t.Run("invalid interval returns error", func(t *testing.T) {
 		t.Setenv(config.ConfigPathEnvKey, filepath.Join(t.TempDir(), "missing.yaml"))
+		t.Setenv("APP_SCRAPPER_BOT_NOTIFICATIONS_KAFKA_BROKERS", "localhost:9092")
 		t.Setenv("APP_SCRAPPER_SCHEDULER_CHECK_INTERVAL_SEC", "0")
 
 		_, err := config.Load()
@@ -133,6 +201,7 @@ scheduler:
 
 	t.Run("invalid batch size returns error", func(t *testing.T) {
 		t.Setenv(config.ConfigPathEnvKey, filepath.Join(t.TempDir(), "missing.yaml"))
+		t.Setenv("APP_SCRAPPER_BOT_NOTIFICATIONS_KAFKA_BROKERS", "localhost:9092")
 		t.Setenv("APP_SCRAPPER_SCHEDULER_BATCH_SIZE", "49")
 
 		_, err := config.Load()
@@ -142,6 +211,7 @@ scheduler:
 
 	t.Run("invalid workers returns error", func(t *testing.T) {
 		t.Setenv(config.ConfigPathEnvKey, filepath.Join(t.TempDir(), "missing.yaml"))
+		t.Setenv("APP_SCRAPPER_BOT_NOTIFICATIONS_KAFKA_BROKERS", "localhost:9092")
 		t.Setenv("APP_SCRAPPER_SCHEDULER_WORKERS", "0")
 
 		_, err := config.Load()
@@ -149,18 +219,151 @@ scheduler:
 		assert.Contains(t, err.Error(), "scheduler.workers must be greater than zero")
 	})
 
-	t.Run("grpc transport requires grpc target", func(t *testing.T) {
+	t.Run("invalid outbox backoff returns error", func(t *testing.T) {
 		t.Setenv(config.ConfigPathEnvKey, filepath.Join(t.TempDir(), "missing.yaml"))
-		t.Setenv("APP_SCRAPPER_BOT_TRANSPORT", "grpc")
-		t.Setenv("APP_SCRAPPER_BOT_GRPC_TARGET", "   ")
+		t.Setenv("APP_SCRAPPER_BOT_NOTIFICATIONS_TRANSPORT", "outbox")
+		t.Setenv("APP_SCRAPPER_BOT_NOTIFICATIONS_KAFKA_BROKERS", "localhost:9092")
+		t.Setenv("APP_SCRAPPER_SCHEDULER_OUTBOX_INITIAL_BACKOFF_MS", "500")
+		t.Setenv("APP_SCRAPPER_SCHEDULER_OUTBOX_MAX_BACKOFF_MS", "100")
 
 		_, err := config.Load()
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "bot.grpc.target is required")
+		assert.Contains(t, err.Error(), "scheduler.outbox.max_backoff_ms must be greater than or equal to initial_backoff_ms")
+	})
+
+	t.Run("inactive outbox transport skips outbox settings validation", func(t *testing.T) {
+		t.Setenv(config.ConfigPathEnvKey, filepath.Join(t.TempDir(), "missing.yaml"))
+		t.Setenv("APP_SCRAPPER_BOT_NOTIFICATIONS_TRANSPORT", "http")
+		t.Setenv("APP_SCRAPPER_SCHEDULER_OUTBOX_INITIAL_BACKOFF_MS", "500")
+		t.Setenv("APP_SCRAPPER_SCHEDULER_OUTBOX_MAX_BACKOFF_MS", "100")
+
+		_, err := config.Load()
+		require.NoError(t, err)
+	})
+
+	t.Run("api grpc transport requires grpc addr", func(t *testing.T) {
+		t.Setenv(config.ConfigPathEnvKey, filepath.Join(t.TempDir(), "missing.yaml"))
+		t.Setenv("APP_SCRAPPER_API_TRANSPORT", "grpc")
+		t.Setenv("APP_SCRAPPER_GRPC_ADDR", "   ")
+
+		_, err := config.Load()
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "grpc.addr is required")
+	})
+
+	t.Run("bot notifications grpc transport requires grpc target", func(t *testing.T) {
+		t.Setenv(config.ConfigPathEnvKey, filepath.Join(t.TempDir(), "missing.yaml"))
+		t.Setenv("APP_SCRAPPER_BOT_NOTIFICATIONS_TRANSPORT", "grpc")
+		t.Setenv("APP_SCRAPPER_BOT_NOTIFICATIONS_GRPC_TARGET", "   ")
+
+		_, err := config.Load()
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "bot.notifications.grpc.target is required")
+	})
+
+	t.Run("api and bot notification transports are configured independently", func(t *testing.T) {
+		t.Setenv(config.ConfigPathEnvKey, filepath.Join(t.TempDir(), "missing.yaml"))
+		t.Setenv("APP_SCRAPPER_API_TRANSPORT", "http")
+		t.Setenv("APP_SCRAPPER_BOT_NOTIFICATIONS_TRANSPORT", "grpc")
+		t.Setenv("APP_SCRAPPER_BOT_NOTIFICATIONS_GRPC_TARGET", "localhost:9090")
+
+		got, err := config.Load()
+		require.NoError(t, err)
+		assert.Equal(t, config.TransportHTTP, got.API.Transport)
+		assert.Equal(t, config.TransportGRPC, got.Bot.Notifications.Transport)
+	})
+
+	t.Run("bot notifications kafka transport requires brokers", func(t *testing.T) {
+		t.Setenv(config.ConfigPathEnvKey, filepath.Join(t.TempDir(), "missing.yaml"))
+		t.Setenv("APP_SCRAPPER_BOT_NOTIFICATIONS_TRANSPORT", "kafka")
+		t.Setenv("APP_SCRAPPER_BOT_NOTIFICATIONS_KAFKA_BROKERS", " ,  ")
+
+		_, err := config.Load()
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "bot.notifications.kafka.brokers is required")
+	})
+
+	t.Run("bot notifications kafka transport validates kafka settings", func(t *testing.T) {
+		t.Setenv(config.ConfigPathEnvKey, filepath.Join(t.TempDir(), "missing.yaml"))
+		t.Setenv("APP_SCRAPPER_BOT_NOTIFICATIONS_TRANSPORT", "kafka")
+		t.Setenv("APP_SCRAPPER_BOT_NOTIFICATIONS_KAFKA_BROKERS", "localhost:9092, localhost:9093")
+		t.Setenv("APP_SCRAPPER_BOT_NOTIFICATIONS_KAFKA_BATCH_TIMEOUT_MS", "0")
+
+		_, err := config.Load()
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "bot.notifications.kafka.batch_timeout_ms must be greater than zero")
+	})
+
+	t.Run("bot notifications kafka transport validates required acks", func(t *testing.T) {
+		t.Setenv(config.ConfigPathEnvKey, filepath.Join(t.TempDir(), "missing.yaml"))
+		t.Setenv("APP_SCRAPPER_BOT_NOTIFICATIONS_TRANSPORT", "kafka")
+		t.Setenv("APP_SCRAPPER_BOT_NOTIFICATIONS_KAFKA_BROKERS", "localhost:9092")
+		t.Setenv("APP_SCRAPPER_BOT_NOTIFICATIONS_KAFKA_REQUIRED_ACKS", "none")
+
+		_, err := config.Load()
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "bot.notifications.kafka.required_acks must be either")
+	})
+
+	t.Run("bot notifications outbox transport validates kafka settings", func(t *testing.T) {
+		t.Setenv(config.ConfigPathEnvKey, filepath.Join(t.TempDir(), "missing.yaml"))
+		t.Setenv("APP_SCRAPPER_BOT_NOTIFICATIONS_TRANSPORT", "outbox")
+		t.Setenv("APP_SCRAPPER_BOT_NOTIFICATIONS_KAFKA_BROKERS", "localhost:9092")
+
+		got, err := config.Load()
+		require.NoError(t, err)
+		assert.Equal(t, config.TransportOutbox, got.Bot.Notifications.Transport)
+		assert.Equal(t, []string{"localhost:9092"}, got.Bot.Notifications.Kafka.Brokers)
+	})
+
+	t.Run("bot notifications kafka transport is loaded independently", func(t *testing.T) {
+		t.Setenv(config.ConfigPathEnvKey, filepath.Join(t.TempDir(), "missing.yaml"))
+		t.Setenv("APP_SCRAPPER_API_TRANSPORT", "http")
+		t.Setenv("APP_SCRAPPER_BOT_NOTIFICATIONS_TRANSPORT", "kafka")
+		t.Setenv("APP_SCRAPPER_BOT_NOTIFICATIONS_KAFKA_BROKERS", "localhost:9092, localhost:9093")
+
+		got, err := config.Load()
+		require.NoError(t, err)
+		assert.Equal(t, config.TransportHTTP, got.API.Transport)
+		assert.Equal(t, config.TransportKafka, got.Bot.Notifications.Transport)
+		assert.Equal(t, []string{"localhost:9092", "localhost:9093"}, got.Bot.Notifications.Kafka.Brokers)
+		assert.Equal(
+			t,
+			map[string]string{"link-update": config.DefaultBotKafkaTopic},
+			got.Bot.Notifications.Kafka.EventTopics,
+		)
+		assert.Equal(t, config.KafkaRequiredAcksOne, got.Bot.Notifications.Kafka.RequiredAcks)
+	})
+
+	t.Run("kafka event topics are normalized by config", func(t *testing.T) {
+		configFilePath := filepath.Join(t.TempDir(), "scrapper.yaml")
+		writeFile(t, configFilePath, `
+bot:
+  notifications:
+    transport: kafka
+    kafka:
+      brokers:
+        - "localhost:9092"
+      event_topics:
+        " link-update ": " link.updates "
+        another-event: "another.events"
+`)
+
+		t.Setenv(config.ConfigPathEnvKey, configFilePath)
+
+		got, err := config.Load()
+		require.NoError(t, err)
+
+		wantTopics := map[string]string{
+			"link-update":   "link.updates",
+			"another-event": "another.events",
+		}
+		assert.Equal(t, wantTopics, got.Bot.Notifications.Kafka.EventTopics)
 	})
 
 	t.Run("sql access type requires postgres config", func(t *testing.T) {
 		t.Setenv(config.ConfigPathEnvKey, filepath.Join(t.TempDir(), "missing.yaml"))
+		t.Setenv("APP_SCRAPPER_BOT_NOTIFICATIONS_KAFKA_BROKERS", "localhost:9092")
 		t.Setenv("APP_SCRAPPER_DB_ACCESS_TYPE", "sql")
 
 		_, err := config.Load()

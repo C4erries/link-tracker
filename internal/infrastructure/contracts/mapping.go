@@ -1,0 +1,57 @@
+package contracts
+
+import (
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/bot/command"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/ports"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
+)
+
+func MapLinkID(linkID domain.LinkID) int64 {
+	return int64(linkID)
+}
+
+func ToDomainLinkID(linkID int64) domain.LinkID {
+	return domain.LinkID(linkID)
+}
+
+func MapChatIDs(chatIDs []domain.ChatID) []int64 {
+	if len(chatIDs) == 0 {
+		return nil
+	}
+
+	mapped := make([]int64, 0, len(chatIDs))
+	for _, chatID := range chatIDs {
+		mapped = append(mapped, int64(chatID))
+	}
+
+	return mapped
+}
+
+func ToDomainChatIDs(chatIDs []int64) []domain.ChatID {
+	if len(chatIDs) == 0 {
+		return nil
+	}
+
+	mapped := make([]domain.ChatID, 0, len(chatIDs))
+	for _, chatID := range chatIDs {
+		mapped = append(mapped, domain.ChatID(chatID))
+	}
+
+	return mapped
+}
+
+func LinkUpdateToEvent(update ports.LinkUpdate) LinkUpdateEvent {
+	return LinkUpdateEvent{
+		LinkID:    MapLinkID(update.ID),
+		LinkURL:   update.LinkURL,
+		Message:   update.Message,
+		TgChatIDs: MapChatIDs(update.ChatIDs),
+	}
+}
+
+func EventToNotifyLinkUpdateCommand(event LinkUpdateEvent) command.NotifyLinkUpdateCommand {
+	return command.NotifyLinkUpdateCommand{
+		Message: event.Message,
+		ChatIDs: ToDomainChatIDs(event.TgChatIDs),
+	}
+}

@@ -10,16 +10,13 @@ import (
 	"time"
 
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/ports"
-	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/contracts"
 )
 
 var (
-	ErrBaseURLInvalid            = errors.New("bot base url is invalid")
-	ErrHTTPClientNil             = errors.New("http client is nil")
-	ErrUnexpectedStatus          = errors.New("unexpected status code")
-	ErrLinkUpdateURLRequired     = errors.New("link update url is required")
-	ErrLinkUpdateMessageRequired = errors.New("link update message is required")
-	ErrChatIDsRequired           = errors.New("link update chat ids are required")
+	ErrBaseURLInvalid   = errors.New("bot base url is invalid")
+	ErrHTTPClientNil    = errors.New("http client is nil")
+	ErrUnexpectedStatus = errors.New("unexpected status code")
 )
 
 type HTTPClient interface {
@@ -59,25 +56,18 @@ func NewSenderWithHTTPClient(baseURL string, httpClient HTTPClient) (*Sender, er
 }
 
 func (s *Sender) SendLinkUpdate(ctx context.Context, update ports.LinkUpdate) error {
-	urlValue := strings.TrimSpace(update.LinkURL)
-	if urlValue == "" {
-		return ErrLinkUpdateURLRequired
-	}
+	updateEvent := contracts.LinkUpdateToEvent(update)
+	updateEvent.Normalize()
 
-	message := strings.TrimSpace(update.Message)
-	if message == "" {
-		return ErrLinkUpdateMessageRequired
-	}
-
-	if len(update.ChatIDs) == 0 {
-		return ErrChatIDsRequired
+	if err := updateEvent.Validate(); err != nil {
+		return fmt.Errorf("validate link update event: %w", err)
 	}
 
 	payload := PostUpdatesJSONRequestBody{
-		LinkId:    update.ID,
-		LinkUrl:   urlValue,
-		Message:   message,
-		TgChatIds: mapChatIDs(update.ChatIDs),
+		LinkId:    updateEvent.LinkID,
+		LinkUrl:   updateEvent.LinkURL,
+		Message:   updateEvent.Message,
+		TgChatIds: updateEvent.TgChatIDs,
 	}
 
 	response, err := s.client.PostUpdatesWithResponse(ctx, payload)
@@ -134,17 +124,4 @@ func wrapUnexpectedStatus(op string, statusCode int, description string, body []
 	}
 
 	return fmt.Errorf("%w: op=%s status=%d body=%s", ErrUnexpectedStatus, op, statusCode, payload)
-}
-
-func mapChatIDs(chatIDs []domain.ChatID) []int64 {
-	if len(chatIDs) == 0 {
-		return nil
-	}
-
-	mapped := make([]int64, 0, len(chatIDs))
-	for _, chatID := range chatIDs {
-		mapped = append(mapped, int64(chatID))
-	}
-
-	return mapped
 }

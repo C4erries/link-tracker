@@ -96,6 +96,17 @@ packages:
     interfaces:
       NotifyLinkUpdateUseCase: {}
 
+  gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/bot/in/kafka:
+    config:
+      dir: internal/infrastructure/bot/in/kafka/mocks
+      pkgname: mocks
+      structname: "{{.InterfaceName}}"
+      filename: "{{.InterfaceName | snakecase}}.go"
+    interfaces:
+      NotifyLinkUpdateUseCase: {}
+      DLQPublisher: {}
+      MessageCommitter: {}
+
   gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/bot/clients/telegram:
     config:
       dir: internal/infrastructure/bot/clients/telegram/mocks
@@ -104,3 +115,13 @@ packages:
       filename: "{{.InterfaceName | snakecase}}.go"
     interfaces:
       BotAPI: {}
+
+  gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/scrapper/in/scheduler/outbox:
+    config:
+      dir: internal/infrastructure/scrapper/in/scheduler/outbox/mocks
+      pkgname: mocks
+      structname: "{{.InterfaceName}}"
+      filename: "{{.InterfaceName | snakecase}}.go"
+    interfaces:
+      Repository: {}
+      Publisher: {}

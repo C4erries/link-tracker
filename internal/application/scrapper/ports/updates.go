@@ -17,7 +17,7 @@ var (
 )
 
 type LinkUpdate struct {
-	ID      int64
+	ID      domain.LinkID
 	LinkURL string
 	Message string
 	ChatIDs []domain.ChatID

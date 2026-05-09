@@ -13,7 +13,6 @@ coverage.out
 tmp
 bin
 **/*_test.go
-api
 cmd/agent
 cmd/report
 *.md

@@ -3,9 +3,6 @@ package grpcin
 import (
 	"context"
 	"errors"
-	"fmt"
-	"net/url"
-	"strings"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -14,7 +11,7 @@ import (
 
 	botv1 "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/gen/go/grpc/bot/v1"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/bot/command"
-	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/contracts"
 )
 
 type NotifyLinkUpdateUseCase interface {
@@ -49,28 +46,20 @@ func (s *Server) SendLinkUpdate(ctx context.Context, req *botv1.SendLinkUpdateRe
 		return nil, status.Error(codes.InvalidArgument, "request is required")
 	}
 
-	rawURL := strings.TrimSpace(req.GetLinkUrl())
-	if rawURL == "" {
-		return nil, status.Error(codes.InvalidArgument, "link_url is required")
+	updateEvent := contracts.LinkUpdateEvent{
+		LinkID:    req.GetLinkId(),
+		LinkURL:   req.GetLinkUrl(),
+		Message:   req.GetMessage(),
+		TgChatIDs: req.GetTgChatIds(),
 	}
 
-	if _, err := url.ParseRequestURI(rawURL); err != nil {
-		return nil, status.Error(codes.InvalidArgument, fmt.Sprintf("link_url is invalid: %v", err))
+	updateEvent.Normalize()
+
+	if err := updateEvent.Validate(); err != nil {
+		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
 
-	message := strings.TrimSpace(req.GetMessage())
-	if message == "" {
-		return nil, status.Error(codes.InvalidArgument, "message is required")
-	}
-
-	if len(req.GetTgChatIds()) == 0 {
-		return nil, status.Error(codes.InvalidArgument, "tg_chat_ids is required")
-	}
-
-	err := s.useCase.Handle(ctx, command.NotifyLinkUpdateCommand{
-		Message: message,
-		ChatIDs: toDomainChatIDs(req.GetTgChatIds()),
-	})
+	err := s.useCase.Handle(ctx, contracts.EventToNotifyLinkUpdateCommand(updateEvent))
 	if err != nil {
 		switch {
 		case errors.Is(err, command.ErrLinkUpdateMessageRequired), errors.Is(err, command.ErrLinkUpdateChatIDsRequired):
@@ -81,13 +70,4 @@ func (s *Server) SendLinkUpdate(ctx context.Context, req *botv1.SendLinkUpdateRe
 	}
 
 	return &emptypb.Empty{}, nil
-}
-
-func toDomainChatIDs(chatIDs []int64) []domain.ChatID {
-	out := make([]domain.ChatID, 0, len(chatIDs))
-	for _, chatID := range chatIDs {
-		out = append(out, domain.ChatID(chatID))
-	}
-
-	return out
 }

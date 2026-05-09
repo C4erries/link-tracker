@@ -41,7 +41,7 @@ func run(baseLogger *slog.Logger) error {
 				baseLogger.With(slog.String("component", "dependency_waiter")),
 			)
 		},
-		Run:   container.Runner.Run,
+		Run:   container.Run,
 		Close: container.Close,
 	}); err != nil {
 		return fmt.Errorf("run bot: %w", err)

@@ -13,17 +13,14 @@ import (
 
 	botv1 "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/gen/go/grpc/bot/v1"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/ports"
-	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/contracts"
 )
 
 const defaultCallTimeout = 5 * time.Second
 
 var (
-	ErrTargetRequired            = errors.New("bot grpc target is required")
-	ErrUnexpectedGRPCError       = errors.New("unexpected grpc error")
-	ErrLinkUpdateURLRequired     = errors.New("link update url is required")
-	ErrLinkUpdateMessageRequired = errors.New("link update message is required")
-	ErrChatIDsRequired           = errors.New("link update chat ids are required")
+	ErrTargetRequired      = errors.New("bot grpc target is required")
+	ErrUnexpectedGRPCError = errors.New("unexpected grpc error")
 )
 
 type Sender struct {
@@ -70,28 +67,21 @@ func (s *Sender) Close() error {
 }
 
 func (s *Sender) SendLinkUpdate(ctx context.Context, update ports.LinkUpdate) error {
-	urlValue := strings.TrimSpace(update.LinkURL)
-	if urlValue == "" {
-		return ErrLinkUpdateURLRequired
-	}
+	updateEvent := contracts.LinkUpdateToEvent(update)
+	updateEvent.Normalize()
 
-	message := strings.TrimSpace(update.Message)
-	if message == "" {
-		return ErrLinkUpdateMessageRequired
-	}
-
-	if len(update.ChatIDs) == 0 {
-		return ErrChatIDsRequired
+	if err := updateEvent.Validate(); err != nil {
+		return fmt.Errorf("validate link update event: %w", err)
 	}
 
 	callCtx, cancel := withTimeout(ctx, s.timeout)
 	defer cancel()
 
 	_, err := s.client.SendLinkUpdate(callCtx, &botv1.SendLinkUpdateRequest{
-		LinkId:    update.ID,
-		LinkUrl:   urlValue,
-		Message:   message,
-		TgChatIds: mapChatIDs(update.ChatIDs),
+		LinkId:    updateEvent.LinkID,
+		LinkUrl:   updateEvent.LinkURL,
+		Message:   updateEvent.Message,
+		TgChatIds: updateEvent.TgChatIDs,
 	})
 	if err != nil {
 		return wrapGRPCError("send link update", err)
@@ -115,17 +105,4 @@ func wrapGRPCError(op string, err error) error {
 	}
 
 	return fmt.Errorf("%w: op=%s code=%s description=%s", ErrUnexpectedGRPCError, op, st.Code(), strings.TrimSpace(st.Message()))
-}
-
-func mapChatIDs(chatIDs []domain.ChatID) []int64 {
-	if len(chatIDs) == 0 {
-		return nil
-	}
-
-	mapped := make([]int64, 0, len(chatIDs))
-	for _, chatID := range chatIDs {
-		mapped = append(mapped, int64(chatID))
-	}
-
-	return mapped
 }

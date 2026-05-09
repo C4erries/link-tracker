@@ -386,7 +386,7 @@ func request(
 		req.Header.Set("Content-Type", "application/json")
 	}
 
-	//nolint:gosec // test sends requests only to httptest server URL
+	// #nosec G704 -- requestURL is produced by httptest.Server inside this test.
 	resp, err := client.Do(req)
 	require.NoError(t, err)
 

@@ -12,6 +12,7 @@ import (
 
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/ports"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/contracts"
 	bothttp "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/scrapper/out/bot/http"
 )
 
@@ -74,4 +75,21 @@ func TestSenderSendLinkUpdateStatusError(t *testing.T) {
 	require.Error(t, err)
 	require.ErrorIs(t, err, bothttp.ErrUnexpectedStatus)
 	assert.Contains(t, err.Error(), "status=500")
+}
+
+func TestSenderSendLinkUpdateValidationError(t *testing.T) {
+	t.Parallel()
+
+	sender, err := bothttp.NewSender("http://example.com", 0)
+	require.NoError(t, err)
+
+	err = sender.SendLinkUpdate(context.Background(), ports.LinkUpdate{
+		ID:      10,
+		LinkURL: "",
+		Message: "updated",
+		ChatIDs: []domain.ChatID{1},
+	})
+	require.Error(t, err)
+	require.ErrorIs(t, err, contracts.ErrLinkUpdateURLRequired)
+	assert.Contains(t, err.Error(), "validate link update event")
 }

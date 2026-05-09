@@ -24,6 +24,7 @@ func TestLoad(t *testing.T) {
 	t.Run("loads from env with defaults", func(t *testing.T) {
 		t.Setenv(config.ConfigPathEnvKey, filepath.Join(t.TempDir(), "missing.yaml"))
 		t.Setenv("APP_BOT_TELEGRAM_TOKEN", "token-1")
+		t.Setenv("APP_BOT_NOTIFICATIONS_KAFKA_BROKERS", "localhost:9092")
 
 		got, err := config.Load()
 		require.NoError(t, err)
@@ -55,6 +56,23 @@ func TestLoad(t *testing.T) {
 					MaxSize: config.DefaultSessionMaxSize,
 				},
 			},
+			Notifications: config.NotificationsConfig{
+				Transport: config.DefaultNotificationsTransport,
+				Kafka: config.NotificationsKafkaConfig{
+					Brokers:           []string{"localhost:9092"},
+					Topic:             config.DefaultNotificationsKafkaTopic,
+					GroupID:           config.DefaultNotificationsKafkaGroupID,
+					ClientID:          config.DefaultNotificationsKafkaClientID,
+					DialTimeoutSec:    config.DefaultNotificationsKafkaDialTimeoutSec,
+					MaxWaitMs:         config.DefaultNotificationsKafkaMaxWaitMs,
+					CommitIntervalMs:  config.DefaultNotificationsKafkaCommitIntervalMs,
+					RetryAttempts:     config.DefaultNotificationsKafkaRetryAttempts,
+					InitialBackoffMs:  config.DefaultNotificationsKafkaInitialBackoffMs,
+					MaxBackoffMs:      config.DefaultNotificationsKafkaMaxBackoffMs,
+					DLQTopic:          config.DefaultNotificationsKafkaDLQTopic,
+					SchemaRegistryURL: config.DefaultNotificationsKafkaSchemaRegistryURL,
+				},
+			},
 		}, got)
 	})
 
@@ -65,9 +83,12 @@ telegram:
   token: yaml-token
   poll_timeout_sec: 40
 scrapper:
+  transport: grpc
   http:
     base_url: http://localhost:9010
   timeout_sec: 9
+notifications:
+  transport: http
 http:
   addr: ":9100"
 `)
@@ -91,7 +112,7 @@ http:
 				Addr: config.DefaultGRPCAddr,
 			},
 			Scrapper: config.ScrapperConfig{
-				Transport:  config.DefaultScrapperTransport,
+				Transport:  config.TransportGRPC,
 				TimeoutSec: 9,
 				HTTP: config.ScrapperHTTPConfig{
 					BaseURL: "http://localhost:9010",
@@ -104,6 +125,22 @@ http:
 				Session: config.SessionStorageConfig{
 					TTL:     config.DefaultSessionTTL,
 					MaxSize: config.DefaultSessionMaxSize,
+				},
+			},
+			Notifications: config.NotificationsConfig{
+				Transport: config.TransportHTTP,
+				Kafka: config.NotificationsKafkaConfig{
+					Topic:             config.DefaultNotificationsKafkaTopic,
+					GroupID:           config.DefaultNotificationsKafkaGroupID,
+					ClientID:          config.DefaultNotificationsKafkaClientID,
+					DialTimeoutSec:    config.DefaultNotificationsKafkaDialTimeoutSec,
+					MaxWaitMs:         config.DefaultNotificationsKafkaMaxWaitMs,
+					CommitIntervalMs:  config.DefaultNotificationsKafkaCommitIntervalMs,
+					RetryAttempts:     config.DefaultNotificationsKafkaRetryAttempts,
+					InitialBackoffMs:  config.DefaultNotificationsKafkaInitialBackoffMs,
+					MaxBackoffMs:      config.DefaultNotificationsKafkaMaxBackoffMs,
+					DLQTopic:          config.DefaultNotificationsKafkaDLQTopic,
+					SchemaRegistryURL: config.DefaultNotificationsKafkaSchemaRegistryURL,
 				},
 			},
 		}, got)
@@ -119,7 +156,7 @@ http:
 		assert.Contains(t, err.Error(), "unmarshal bot config")
 	})
 
-	t.Run("grpc transport requires grpc target", func(t *testing.T) {
+	t.Run("scrapper grpc transport requires grpc target", func(t *testing.T) {
 		t.Setenv(config.ConfigPathEnvKey, filepath.Join(t.TempDir(), "missing.yaml"))
 		t.Setenv("APP_BOT_TELEGRAM_TOKEN", "token")
 		t.Setenv("APP_BOT_SCRAPPER_TRANSPORT", "grpc")
@@ -130,10 +167,88 @@ http:
 		assert.Contains(t, err.Error(), "scrapper.grpc.target is required")
 	})
 
+	t.Run("notifications grpc transport requires grpc addr", func(t *testing.T) {
+		t.Setenv(config.ConfigPathEnvKey, filepath.Join(t.TempDir(), "missing.yaml"))
+		t.Setenv("APP_BOT_TELEGRAM_TOKEN", "token")
+		t.Setenv("APP_BOT_NOTIFICATIONS_TRANSPORT", "grpc")
+		t.Setenv("APP_BOT_GRPC_ADDR", "   ")
+
+		_, err := config.Load()
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "grpc.addr is required")
+	})
+
+	t.Run("scrapper and notifications transports are configured independently", func(t *testing.T) {
+		t.Setenv(config.ConfigPathEnvKey, filepath.Join(t.TempDir(), "missing.yaml"))
+		t.Setenv("APP_BOT_TELEGRAM_TOKEN", "token")
+		t.Setenv("APP_BOT_SCRAPPER_TRANSPORT", "grpc")
+		t.Setenv("APP_BOT_SCRAPPER_GRPC_TARGET", "localhost:8091")
+		t.Setenv("APP_BOT_NOTIFICATIONS_TRANSPORT", "http")
+
+		got, err := config.Load()
+		require.NoError(t, err)
+		assert.Equal(t, config.TransportGRPC, got.Scrapper.Transport)
+		assert.Equal(t, config.TransportHTTP, got.Notifications.Transport)
+	})
+
+	t.Run("notifications kafka transport requires brokers", func(t *testing.T) {
+		t.Setenv(config.ConfigPathEnvKey, filepath.Join(t.TempDir(), "missing.yaml"))
+		t.Setenv("APP_BOT_TELEGRAM_TOKEN", "token")
+		t.Setenv("APP_BOT_NOTIFICATIONS_TRANSPORT", "kafka")
+		t.Setenv("APP_BOT_NOTIFICATIONS_KAFKA_BROKERS", " , ")
+
+		_, err := config.Load()
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "notifications.kafka.brokers is required")
+	})
+
+	t.Run("notifications kafka transport validates consumer settings", func(t *testing.T) {
+		t.Setenv(config.ConfigPathEnvKey, filepath.Join(t.TempDir(), "missing.yaml"))
+		t.Setenv("APP_BOT_TELEGRAM_TOKEN", "token")
+		t.Setenv("APP_BOT_NOTIFICATIONS_TRANSPORT", "kafka")
+		t.Setenv("APP_BOT_NOTIFICATIONS_KAFKA_BROKERS", "localhost:9092, localhost:9093")
+		t.Setenv("APP_BOT_NOTIFICATIONS_KAFKA_COMMIT_INTERVAL_MS", "0")
+
+		_, err := config.Load()
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "notifications.kafka.commit_interval_ms must be greater than zero")
+	})
+
+	t.Run("notifications kafka transport validates backoff settings", func(t *testing.T) {
+		t.Setenv(config.ConfigPathEnvKey, filepath.Join(t.TempDir(), "missing.yaml"))
+		t.Setenv("APP_BOT_TELEGRAM_TOKEN", "token")
+		t.Setenv("APP_BOT_NOTIFICATIONS_TRANSPORT", "kafka")
+		t.Setenv("APP_BOT_NOTIFICATIONS_KAFKA_BROKERS", "localhost:9092")
+		t.Setenv("APP_BOT_NOTIFICATIONS_KAFKA_INITIAL_BACKOFF_MS", "3000")
+		t.Setenv("APP_BOT_NOTIFICATIONS_KAFKA_MAX_BACKOFF_MS", "1000")
+
+		_, err := config.Load()
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "notifications.kafka.max_backoff_ms must be greater than or equal")
+	})
+
+	t.Run("notifications kafka transport is loaded independently", func(t *testing.T) {
+		t.Setenv(config.ConfigPathEnvKey, filepath.Join(t.TempDir(), "missing.yaml"))
+		t.Setenv("APP_BOT_TELEGRAM_TOKEN", "token")
+		t.Setenv("APP_BOT_SCRAPPER_TRANSPORT", "grpc")
+		t.Setenv("APP_BOT_SCRAPPER_GRPC_TARGET", "localhost:8091")
+		t.Setenv("APP_BOT_NOTIFICATIONS_TRANSPORT", "kafka")
+		t.Setenv("APP_BOT_NOTIFICATIONS_KAFKA_BROKERS", "localhost:9092, localhost:9093")
+
+		got, err := config.Load()
+		require.NoError(t, err)
+		assert.Equal(t, config.TransportGRPC, got.Scrapper.Transport)
+		assert.Equal(t, config.TransportKafka, got.Notifications.Transport)
+		assert.Equal(t, []string{"localhost:9092", "localhost:9093"}, got.Notifications.Kafka.Brokers)
+		assert.Equal(t, config.DefaultNotificationsKafkaTopic, got.Notifications.Kafka.Topic)
+		assert.Equal(t, config.DefaultNotificationsKafkaGroupID, got.Notifications.Kafka.GroupID)
+	})
+
 	t.Run("token is optional when telegram is disabled", func(t *testing.T) {
 		t.Setenv(config.ConfigPathEnvKey, filepath.Join(t.TempDir(), "missing.yaml"))
 		t.Setenv("APP_BOT_TELEGRAM_ENABLED", "false")
 		t.Setenv("APP_BOT_TELEGRAM_TOKEN", "")
+		t.Setenv("APP_BOT_NOTIFICATIONS_KAFKA_BROKERS", "localhost:9092")
 
 		_, err := config.Load()
 		require.NoError(t, err)
