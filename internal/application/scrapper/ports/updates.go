@@ -12,6 +12,7 @@ var (
 	ErrLinkMetadataFetcherNil = errors.New("link metadata fetcher is nil")
 	ErrLinkUpdateSenderNil    = errors.New("link update sender is nil")
 	ErrLinkResourceNotFound   = errors.New("link resource not found")
+	ErrLinkUnsupportedSource  = errors.New("link source is unsupported")
 )
 
 type LinkUpdate struct {

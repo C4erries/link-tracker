@@ -102,6 +102,23 @@ linters:
       patterns:
         - ".*"
 
+    wrapcheck:
+      # gRPC status errors must propagate untouched so the framework can extract
+      # the status code; wrapping them with %w breaks status.FromError.
+      ignore-sigs:
+        - .Errorf(
+        - errors.New(
+        - errors.Unwrap(
+        - errors.Join(
+        - .Wrap(
+        - .Wrapf(
+        - .WithMessage(
+        - .WithMessagef(
+        - .WithStack(
+        - status.Error(
+        - status.Errorf(
+        - (*google.golang.org/grpc/internal/status.Status).Err(
+
     staticcheck:
       # Example (to disable some checks): [ "all", "-SA1000", "-SA1001"]
       # Default: ["all", "-ST1000", "-ST1003", "-ST1016", "-ST1020", "-ST1021", "-ST1022"]

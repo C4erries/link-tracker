@@ -120,7 +120,7 @@ func TestRunnerRun(t *testing.T) {
 
 	select {
 	case runErr := <-runErrCh:
-		assert.ErrorIs(t, runErr, context.Canceled)
+		require.ErrorIs(t, runErr, context.Canceled)
 	case <-time.After(2 * time.Second):
 		t.Fatal("runner did not stop on context cancellation")
 	}

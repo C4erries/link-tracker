@@ -21,12 +21,23 @@ import (
 	gocronscheduler "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/scrapper/in/scheduler/gocron"
 	botgrpc "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/scrapper/out/bot/grpc"
 	bothttp "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/scrapper/out/bot/http"
-	memoryout "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/scrapper/out/memory"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/scrapper/out/memory"
 	metadatahttp "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/scrapper/out/metadata/http"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/scrapper/out/postgres"
+	rawsql "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/scrapper/out/postgres/sql"
+	squirrelrepo "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/scrapper/out/postgres/squirrel"
 )
+
+const httpReadHeaderTimeout = 5 * time.Second
 
 type SchedulerRunner interface {
 	Run(ctx context.Context) error
+}
+
+type scrapperRepository interface {
+	appports.Repository
+	appports.LinkTagsRepository
+	query.LinkTagsQuerier
 }
 
 type ScrapperContainer struct {
@@ -34,15 +45,44 @@ type ScrapperContainer struct {
 	GRPCServer *grpc.Server
 	GRPCAddr   string
 	Runner     SchedulerRunner
-	closeFn    func() error
+	closeFn    func()
 }
 
-func (c *ScrapperContainer) Close() error {
-	if c == nil || c.closeFn == nil {
-		return nil
-	}
+func noopClose() {
+}
 
-	return c.closeFn()
+func closeAll(closeFns ...func()) {
+	for _, closeFn := range closeFns {
+		closeFn()
+	}
+}
+
+func newRepository(ctx context.Context, cfg *config.Config) (scrapperRepository, func(), error) {
+	switch cfg.DB.AccessType {
+	case config.AccessTypeMemory:
+		repository := memory.NewRepository()
+		return repository, repository.Close, nil
+	case config.AccessTypeSQL:
+		pool, err := postgres.NewPool(ctx, &cfg.DB.Postgres)
+		if err != nil {
+			return nil, noopClose, fmt.Errorf("create sql repository dependencies: %w", err)
+		}
+
+		return rawsql.NewRepository(pool), func() {
+			pool.Close()
+		}, nil
+	case config.AccessTypeSquirrel:
+		pool, err := postgres.NewPool(ctx, &cfg.DB.Postgres)
+		if err != nil {
+			return nil, noopClose, fmt.Errorf("create squirrel repository dependencies: %w", err)
+		}
+
+		return squirrelrepo.NewRepository(pool), func() {
+			pool.Close()
+		}, nil
+	default:
+		return nil, noopClose, fmt.Errorf("unsupported db access type: %s", cfg.DB.AccessType)
+	}
 }
 
 func NewScrapperContainer(baseLogger *slog.Logger) (*ScrapperContainer, error) {
@@ -55,30 +95,38 @@ func NewScrapperContainer(baseLogger *slog.Logger) (*ScrapperContainer, error) {
 		return nil, fmt.Errorf("load config: %w", err)
 	}
 
-	repository := memoryout.NewRepository()
+	repository, repositoryCloseFn, err := newRepository(context.Background(), &cfg)
+	if err != nil {
+		return nil, err
+	}
 
 	metadataFetcher, err := newMetadataFetcher(&cfg)
 	if err != nil {
+		repositoryCloseFn()
 		return nil, err
 	}
 
 	useCases, err := newScrapperUseCases(repository, metadataFetcher)
 	if err != nil {
+		repositoryCloseFn()
 		return nil, err
 	}
 
 	incomingTransport, err := newScrapperIncomingTransport(baseLogger, &cfg, useCases)
 	if err != nil {
+		repositoryCloseFn()
 		return nil, err
 	}
 
 	botSenderDeps, err := newBotSenderDependencies(&cfg)
 	if err != nil {
+		repositoryCloseFn()
 		return nil, err
 	}
 
 	checkLinkUpdatesUseCase, err := command.NewCheckLinkUpdatesHandler(repository, metadataFetcher, botSenderDeps.sender)
 	if err != nil {
+		closeAll(repositoryCloseFn, botSenderDeps.closeFn)
 		return nil, fmt.Errorf("create check link updates use case: %w", err)
 	}
 
@@ -88,6 +136,7 @@ func NewScrapperContainer(baseLogger *slog.Logger) (*ScrapperContainer, error) {
 		time.Duration(cfg.Scheduler.CheckIntervalSec)*time.Second,
 	)
 	if err != nil {
+		closeAll(repositoryCloseFn, botSenderDeps.closeFn)
 		return nil, fmt.Errorf("create scheduler runner: %w", err)
 	}
 
@@ -96,8 +145,18 @@ func NewScrapperContainer(baseLogger *slog.Logger) (*ScrapperContainer, error) {
 		GRPCServer: incomingTransport.grpcServer,
 		GRPCAddr:   incomingTransport.grpcAddr,
 		Runner:     schedulerRunner,
-		closeFn:    botSenderDeps.closeFn,
+		closeFn: func() {
+			closeAll(repositoryCloseFn, botSenderDeps.closeFn)
+		},
 	}, nil
+}
+
+func (c *ScrapperContainer) Close() {
+	if c == nil {
+		return
+	}
+
+	c.closeFn()
 }
 
 type scrapperUseCases struct {
@@ -106,6 +165,9 @@ type scrapperUseCases struct {
 	addLink        *command.AddLinkHandler
 	removeLink     *command.RemoveLinkHandler
 	listLinks      *query.ListLinksHandler
+	addLinkTag     *command.AddLinkTagHandler
+	removeLinkTag  *command.RemoveLinkTagHandler
+	listLinkTags   *query.ListLinkTagsHandler
 }
 
 type scrapperIncomingTransport struct {
@@ -116,7 +178,7 @@ type scrapperIncomingTransport struct {
 
 type botSenderDependencies struct {
 	sender  appports.LinkUpdateSender
-	closeFn func() error
+	closeFn func()
 }
 
 func newMetadataFetcher(cfg *config.Config) (appports.LinkMetadataFetcher, error) {
@@ -132,7 +194,7 @@ func newMetadataFetcher(cfg *config.Config) (appports.LinkMetadataFetcher, error
 	return fetcher, nil
 }
 
-func newScrapperUseCases(repository appports.Repository, metadataFetcher appports.LinkMetadataFetcher) (scrapperUseCases, error) {
+func newScrapperUseCases(repository scrapperRepository, metadataFetcher appports.LinkMetadataFetcher) (scrapperUseCases, error) {
 	registerChat, err := command.NewRegisterChatHandler(repository)
 	if err != nil {
 		return scrapperUseCases{}, fmt.Errorf("create register chat use case: %w", err)
@@ -158,12 +220,30 @@ func newScrapperUseCases(repository appports.Repository, metadataFetcher appport
 		return scrapperUseCases{}, fmt.Errorf("create list links query: %w", err)
 	}
 
+	addLinkTag, err := command.NewAddLinkTagHandler(repository)
+	if err != nil {
+		return scrapperUseCases{}, fmt.Errorf("create add link tag use case: %w", err)
+	}
+
+	removeLinkTag, err := command.NewRemoveLinkTagHandler(repository)
+	if err != nil {
+		return scrapperUseCases{}, fmt.Errorf("create remove link tag use case: %w", err)
+	}
+
+	listLinkTags, err := query.NewListLinkTagsHandler(repository)
+	if err != nil {
+		return scrapperUseCases{}, fmt.Errorf("create list link tags query: %w", err)
+	}
+
 	return scrapperUseCases{
 		registerChat:   registerChat,
 		unregisterChat: unregisterChat,
 		addLink:        addLink,
 		removeLink:     removeLink,
 		listLinks:      listLinks,
+		addLinkTag:     addLinkTag,
+		removeLinkTag:  removeLinkTag,
+		listLinkTags:   listLinkTags,
 	}, nil
 }
 
@@ -181,6 +261,9 @@ func newScrapperIncomingTransport(
 			useCases.addLink,
 			useCases.removeLink,
 			useCases.listLinks,
+			useCases.addLinkTag,
+			useCases.removeLinkTag,
+			useCases.listLinkTags,
 		)
 		if err != nil {
 			return scrapperIncomingTransport{}, fmt.Errorf("create http handler: %w", err)
@@ -199,7 +282,7 @@ func newScrapperIncomingTransport(
 			httpServer: &nethttp.Server{
 				Addr:              cfg.HTTP.Addr,
 				Handler:           mux,
-				ReadHeaderTimeout: 5 * time.Second,
+				ReadHeaderTimeout: httpReadHeaderTimeout,
 			},
 		}, nil
 	case config.TransportGRPC:
@@ -243,7 +326,7 @@ func newBotSenderDependencies(cfg *config.Config) (botSenderDependencies, error)
 			return botSenderDependencies{}, fmt.Errorf("create bot http sender: %w", err)
 		}
 
-		return botSenderDependencies{sender: httpSender}, nil
+		return botSenderDependencies{sender: httpSender, closeFn: noopClose}, nil
 	case config.TransportGRPC:
 		grpcSender, err := botgrpc.NewSender(cfg.Bot.GRPC.Target, timeout)
 		if err != nil {
@@ -252,12 +335,8 @@ func newBotSenderDependencies(cfg *config.Config) (botSenderDependencies, error)
 
 		return botSenderDependencies{
 			sender: grpcSender,
-			closeFn: func() error {
-				if err := grpcSender.Close(); err != nil {
-					return fmt.Errorf("close bot sender: %w", err)
-				}
-
-				return nil
+			closeFn: func() {
+				_ = grpcSender.Close()
 			},
 		}, nil
 	default:

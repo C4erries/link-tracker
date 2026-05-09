@@ -15,6 +15,9 @@ const (
 	DefaultGRPCAddr           = ":8091"
 	DefaultBotTransport       = TransportHTTP
 	DefaultBotGRPCTarget      = "localhost:8090"
+	DefaultDBAccessType       = AccessTypeMemory
+	DefaultPostgresPort       = 5432
+	DefaultPostgresSSLMode    = "disable"
 
 	DefaultConfigPath = "configs/scrapper.yaml"
 	ConfigPathEnvKey  = "APP_SCRAPPER_CONFIG_PATH"
@@ -31,6 +34,7 @@ type Config struct {
 	Bot       BotConfig       `mapstructure:"bot"`
 	Metadata  MetadataConfig  `mapstructure:"metadata"`
 	Scheduler SchedulerConfig `mapstructure:"scheduler"`
+	DB        DBConfig        `mapstructure:"db"`
 }
 
 type HTTPConfig struct {
@@ -75,6 +79,28 @@ type SchedulerConfig struct {
 	CheckIntervalSec int `mapstructure:"check_interval_sec"`
 }
 
+type DBConfig struct {
+	AccessType AccessType     `mapstructure:"access_type"`
+	Postgres   PostgresConfig `mapstructure:"postgres"`
+}
+
+type AccessType string
+
+const (
+	AccessTypeMemory   AccessType = "memory"
+	AccessTypeSQL      AccessType = "sql"
+	AccessTypeSquirrel AccessType = "squirrel"
+)
+
+type PostgresConfig struct {
+	Host     string `mapstructure:"host"`
+	Port     int    `mapstructure:"port"`
+	Database string `mapstructure:"database"`
+	User     string `mapstructure:"user"`
+	Password string `mapstructure:"password"` //nolint:gosec // password is provided via runtime config/env
+	SSLMode  string `mapstructure:"ssl_mode"`
+}
+
 func Load() (Config, error) {
 	cfg, err := loadWithViper()
 	if err != nil {
@@ -83,7 +109,7 @@ func Load() (Config, error) {
 
 	cfg.normalize()
 
-	if err := cfg.validate(); err != nil {
+	if err = cfg.validate(); err != nil {
 		return Config{}, err
 	}
 
@@ -103,6 +129,12 @@ func (c *Config) normalize() {
 	c.Metadata.GitHub.BaseURL = strings.TrimSpace(c.Metadata.GitHub.BaseURL)
 	c.Metadata.GitHub.Token = strings.TrimSpace(c.Metadata.GitHub.Token)
 	c.Metadata.StackOverflow.BaseURL = strings.TrimSpace(c.Metadata.StackOverflow.BaseURL)
+	c.DB.AccessType = AccessType(strings.ToLower(strings.TrimSpace(string(c.DB.AccessType))))
+	c.DB.Postgres.Host = strings.TrimSpace(c.DB.Postgres.Host)
+	c.DB.Postgres.Database = strings.TrimSpace(c.DB.Postgres.Database)
+	c.DB.Postgres.User = strings.TrimSpace(c.DB.Postgres.User)
+	c.DB.Postgres.Password = strings.TrimSpace(c.DB.Postgres.Password)
+	c.DB.Postgres.SSLMode = strings.ToLower(strings.TrimSpace(c.DB.Postgres.SSLMode))
 }
 
 func (c *Config) validate() error {
@@ -128,16 +160,60 @@ func (c *Config) validate() error {
 	}
 
 	if c.Bot.TimeoutSec <= 0 {
-		return fmt.Errorf("bot.timeout_sec must be greater than zero")
+		return errors.New("bot.timeout_sec must be greater than zero")
 	}
 
 	if c.Metadata.TimeoutSec <= 0 {
-		return fmt.Errorf("metadata.timeout_sec must be greater than zero")
+		return errors.New("metadata.timeout_sec must be greater than zero")
 	}
 
 	if c.Scheduler.CheckIntervalSec <= 0 {
-		return fmt.Errorf("scheduler.check_interval_sec must be greater than zero")
+		return errors.New("scheduler.check_interval_sec must be greater than zero")
+	}
+
+	if err := c.validateDB(); err != nil {
+		return err
 	}
 
 	return nil
+}
+
+func (c *Config) validateDB() error {
+	switch c.DB.AccessType {
+	case AccessTypeMemory:
+		return nil
+	case AccessTypeSQL, AccessTypeSquirrel:
+		if c.DB.Postgres.Host == "" {
+			return errors.New("db.postgres.host is required")
+		}
+
+		if c.DB.Postgres.Port <= 0 {
+			return errors.New("db.postgres.port must be greater than zero")
+		}
+
+		if c.DB.Postgres.Database == "" {
+			return errors.New("db.postgres.database is required")
+		}
+
+		if c.DB.Postgres.User == "" {
+			return errors.New("db.postgres.user is required")
+		}
+
+		if c.DB.Postgres.Password == "" {
+			return errors.New("db.postgres.password is required")
+		}
+
+		if c.DB.Postgres.SSLMode == "" {
+			return errors.New("db.postgres.ssl_mode is required")
+		}
+
+		return nil
+	default:
+		return fmt.Errorf(
+			"db.access_type must be one of %q, %q or %q",
+			AccessTypeMemory,
+			AccessTypeSQL,
+			AccessTypeSquirrel,
+		)
+	}
 }

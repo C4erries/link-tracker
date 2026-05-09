@@ -22,15 +22,15 @@ var errStartTrackUpdate = errors.New("update failed")
 func TestStartTrackHandlerCtor(t *testing.T) {
 	t.Parallel()
 
-	tx := appmocks.NewTx(t)
-	_, err := command.NewStartTrackHandler(nil, tx)
+	transactor := appmocks.NewTransactor(t)
+	_, err := command.NewStartTrackHandler(nil, transactor)
 	require.Error(t, err)
-	assert.ErrorIs(t, err, ports.ErrTrackRepositoryNil)
+	require.ErrorIs(t, err, ports.ErrTrackRepositoryNil)
 
 	repo := portsmocks.NewTrackRepository(t)
 	_, err = command.NewStartTrackHandler(repo, nil)
 	require.Error(t, err)
-	assert.ErrorIs(t, err, app.ErrTxNil)
+	require.ErrorIs(t, err, app.ErrTransactorNil)
 }
 
 func TestStartTrackHandlerHandle(t *testing.T) {
@@ -50,13 +50,13 @@ func TestStartTrackHandlerHandle(t *testing.T) {
 			t.Parallel()
 
 			repo := portsmocks.NewTrackRepository(t)
-			tx := appmocks.NewTx(t)
-			h, err := command.NewStartTrackHandler(repo, tx)
+			transactor := appmocks.NewTransactor(t)
+			h, err := command.NewStartTrackHandler(repo, transactor)
 			require.NoError(t, err)
 
 			cmd := command.StartTrackCommand{ChatID: domain.ChatID(1)}
 
-			tx.EXPECT().WithTx(mock.Anything, mock.Anything).RunAndReturn(
+			transactor.EXPECT().WithTx(mock.Anything, mock.Anything).RunAndReturn(
 				func(ctx context.Context, fn func(context.Context) error) error {
 					return fn(ctx)
 				},
@@ -79,7 +79,7 @@ func TestStartTrackHandlerHandle(t *testing.T) {
 					mutateErr := mutate(&session)
 					require.NoError(t, mutateErr)
 					assert.Equal(t, domain.TrackStateAwaitingURL, session.State)
-					assert.Equal(t, "", session.PendingURL)
+					assert.Empty(t, session.PendingURL)
 					assert.Nil(t, session.PendingTags)
 
 					return nil

@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/bot/command"
@@ -64,7 +65,7 @@ func (h *UntrackHandler) Handle(ctx context.Context, im telegram.IncomingMessage
 			}, nil
 		}
 
-		return telegram.OutgoingMessage{}, err
+		return telegram.OutgoingMessage{}, fmt.Errorf("untrack: %w", err)
 	}
 
 	return telegram.OutgoingMessage{
@@ -74,8 +75,10 @@ func (h *UntrackHandler) Handle(ctx context.Context, im telegram.IncomingMessage
 }
 
 func parseUntrackURL(messageText string) (string, bool) {
+	const minFieldsWithArg = 2 // command + argument
+
 	fields := strings.Fields(strings.TrimSpace(messageText))
-	if len(fields) < 2 {
+	if len(fields) < minFieldsWithArg {
 		return "", false
 	}
 

@@ -29,7 +29,7 @@ func run(baseLogger *slog.Logger) error {
 		return fmt.Errorf("build bot container: %w", err)
 	}
 
-	return appruntime.Run(baseLogger, &appruntime.Spec{
+	if err = appruntime.Run(baseLogger, &appruntime.Spec{
 		RunnerName:      "runner",
 		CanceledMessage: "runner stopped: context canceled",
 		HTTPServer:      container.HTTPServer,
@@ -43,5 +43,9 @@ func run(baseLogger *slog.Logger) error {
 		},
 		Run:   container.Runner.Run,
 		Close: container.Close,
-	})
+	}); err != nil {
+		return fmt.Errorf("run bot: %w", err)
+	}
+
+	return nil
 }

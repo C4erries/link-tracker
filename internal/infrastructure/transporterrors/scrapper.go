@@ -8,4 +8,8 @@ const (
 	ScrapperCodeChatNotFound       = "chat_not_found"
 	ScrapperCodeLinkAlreadyTracked = "link_already_tracked"
 	ScrapperCodeLinkNotFound       = "link_not_found"
+	ScrapperCodeLinkUnsupported    = "link_unsupported_source"
+	ScrapperCodeTagAlreadyExists   = "tag_already_exists"
+	ScrapperCodeTagEmpty           = "tag_empty"
+	ScrapperCodeTagNotFound        = "tag_not_found"
 )

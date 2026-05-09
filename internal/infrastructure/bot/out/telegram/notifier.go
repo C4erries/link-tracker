@@ -3,6 +3,7 @@ package telegram
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
 )
@@ -26,8 +27,12 @@ func NewNotifier(client Client) (*Notifier, error) {
 }
 
 func (n *Notifier) SendNotification(_ context.Context, chatID domain.ChatID, text string) error {
-	return n.client.SendMessage(OutgoingMessage{
+	if err := n.client.SendMessage(OutgoingMessage{
 		ChatID: int64(chatID),
 		Text:   text,
-	})
+	}); err != nil {
+		return fmt.Errorf("send notification: %w", err)
+	}
+
+	return nil
 }

@@ -28,13 +28,20 @@ func run(baseLogger *slog.Logger) error {
 		return fmt.Errorf("build scrapper container: %w", err)
 	}
 
-	return appruntime.Run(baseLogger, &appruntime.Spec{
+	if err = appruntime.Run(baseLogger, &appruntime.Spec{
 		RunnerName:      "scheduler",
 		CanceledMessage: "scheduler stopped: context canceled",
 		HTTPServer:      container.HTTPServer,
 		GRPCServer:      container.GRPCServer,
 		GRPCAddr:        container.GRPCAddr,
 		Run:             container.Runner.Run,
-		Close:           container.Close,
-	})
+		Close: func() error {
+			container.Close()
+			return nil
+		},
+	}); err != nil {
+		return fmt.Errorf("run scrapper: %w", err)
+	}
+
+	return nil
 }

@@ -31,28 +31,28 @@ type ProvideTrackURLResult struct {
 
 type ProvideTrackURLHandler struct {
 	repository ports.TrackRepository
-	tx         app.Tx
+	transactor app.Transactor
 }
 
-func NewProvideTrackURLHandler(repository ports.TrackRepository, tx app.Tx) (*ProvideTrackURLHandler, error) {
+func NewProvideTrackURLHandler(repository ports.TrackRepository, transactor app.Transactor) (*ProvideTrackURLHandler, error) {
 	if repository == nil {
 		return nil, ports.ErrTrackRepositoryNil
 	}
 
-	if tx == nil {
-		return nil, app.ErrTxNil
+	if transactor == nil {
+		return nil, app.ErrTransactorNil
 	}
 
 	return &ProvideTrackURLHandler{
 		repository: repository,
-		tx:         tx,
+		transactor: transactor,
 	}, nil
 }
 
 func (h *ProvideTrackURLHandler) Handle(ctx context.Context, cmd ProvideTrackURLCommand) (ProvideTrackURLResult, error) {
 	var result ProvideTrackURLResult
 
-	err := h.tx.WithTx(ctx, func(ctx context.Context) error {
+	err := h.transactor.WithTx(ctx, func(ctx context.Context) error {
 		return h.repository.Update(ctx, cmd.ChatID, func(session *domain.TrackSession) error {
 			if session.State != domain.TrackStateAwaitingURL {
 				return ErrTrackStateAwaitingURLRequired
@@ -76,7 +76,7 @@ func (h *ProvideTrackURLHandler) Handle(ctx context.Context, cmd ProvideTrackURL
 		})
 	})
 	if err != nil {
-		return ProvideTrackURLResult{}, err
+		return ProvideTrackURLResult{}, fmt.Errorf("provide track url tx: %w", err)
 	}
 
 	return result, nil
@@ -90,7 +90,7 @@ func validateTrackURLAndDetectSource(rawURL string) (string, domain.LinkSource, 
 
 	parsed, err := url.ParseRequestURI(trackURL)
 	if err != nil {
-		return "", "", fmt.Errorf("%w: parse: %v", ErrTrackURLInvalid, err)
+		return "", "", fmt.Errorf("%w: parse: %w", ErrTrackURLInvalid, err)
 	}
 
 	if parsed.Scheme != "http" && parsed.Scheme != "https" {
@@ -115,15 +115,20 @@ func validateTrackURLAndDetectSource(rawURL string) (string, domain.LinkSource, 
 }
 
 func detectLinkSource(host, path string) (domain.LinkSource, bool) {
+	const (
+		githubRepoSegments      = 2 // owner/repo
+		stackoverflowMinSegment = 2 // questions/<id>
+	)
+
 	segments := pathSegments(path)
 
 	switch host {
 	case "github.com":
-		if len(segments) == 2 {
+		if len(segments) == githubRepoSegments {
 			return domain.LinkSourceGithubRepo, true
 		}
 	case "stackoverflow.com":
-		if len(segments) >= 2 && (segments[0] == "questions" || segments[0] == "q") && isDigits(segments[1]) {
+		if len(segments) >= stackoverflowMinSegment && (segments[0] == "questions" || segments[0] == "q") && isDigits(segments[1]) {
 			return domain.LinkSourceStackOverflowQuestion, true
 		}
 	}

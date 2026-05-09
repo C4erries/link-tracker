@@ -19,35 +19,35 @@ import (
 
 var (
 	errRepoUpdateFailed = errors.New("repo update failed")
-	errTxFailed         = errors.New("tx failed")
+	errTransactorFailed = errors.New("transactor failed")
 )
 
 func TestProvideTrackURLHandlerCtor(t *testing.T) {
 	t.Parallel()
 
-	tx := appmocks.NewTx(t)
-	_, err := NewProvideTrackURLHandler(nil, tx)
+	transactor := appmocks.NewTransactor(t)
+	_, err := NewProvideTrackURLHandler(nil, transactor)
 	require.Error(t, err)
-	assert.ErrorIs(t, err, ports.ErrTrackRepositoryNil)
+	require.ErrorIs(t, err, ports.ErrTrackRepositoryNil)
 
 	repo := portsmocks.NewTrackRepository(t)
 	_, err = NewProvideTrackURLHandler(repo, nil)
 	require.Error(t, err)
-	assert.ErrorIs(t, err, app.ErrTxNil)
+	require.ErrorIs(t, err, app.ErrTransactorNil)
 }
 
 func TestProvideTrackURLHandle(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name         string
-		inputURL     string
-		sessionState domain.TrackState
-		updateErr    error
-		txErr        error
-		wantErr      error
-		wantSource   domain.LinkSource
-		wantURL      string
+		name          string
+		inputURL      string
+		sessionState  domain.TrackState
+		updateErr     error
+		transactorErr error
+		wantErr       error
+		wantSource    domain.LinkSource
+		wantURL       string
 	}{
 		{
 			name:         "github repo",
@@ -89,11 +89,11 @@ func TestProvideTrackURLHandle(t *testing.T) {
 			wantErr:      ErrTrackURLUnsupportedSource,
 		},
 		{
-			name:         "tx error",
-			inputURL:     "https://github.com/user/repo",
-			sessionState: domain.TrackStateAwaitingURL,
-			txErr:        errTxFailed,
-			wantErr:      errTxFailed,
+			name:          "tx error",
+			inputURL:      "https://github.com/user/repo",
+			sessionState:  domain.TrackStateAwaitingURL,
+			transactorErr: errTransactorFailed,
+			wantErr:       errTransactorFailed,
 		},
 	}
 
@@ -102,8 +102,8 @@ func TestProvideTrackURLHandle(t *testing.T) {
 			t.Parallel()
 
 			repo := portsmocks.NewTrackRepository(t)
-			tx := appmocks.NewTx(t)
-			h, err := NewProvideTrackURLHandler(repo, tx)
+			transactor := appmocks.NewTransactor(t)
+			h, err := NewProvideTrackURLHandler(repo, transactor)
 			require.NoError(t, err)
 
 			cmd := ProvideTrackURLCommand{
@@ -111,13 +111,13 @@ func TestProvideTrackURLHandle(t *testing.T) {
 				URL:    tt.inputURL,
 			}
 
-			if tt.txErr != nil {
-				tx.EXPECT().
+			if tt.transactorErr != nil {
+				transactor.EXPECT().
 					WithTx(mock.Anything, mock.Anything).
-					Return(tt.txErr).
+					Return(tt.transactorErr).
 					Once()
 			} else {
-				tx.EXPECT().
+				transactor.EXPECT().
 					WithTx(mock.Anything, mock.Anything).
 					RunAndReturn(func(ctx context.Context, fn func(context.Context) error) error {
 						return fn(ctx)
@@ -125,7 +125,7 @@ func TestProvideTrackURLHandle(t *testing.T) {
 					Once()
 			}
 
-			if tt.txErr == nil {
+			if tt.transactorErr == nil {
 				repo.EXPECT().
 					Update(mock.Anything, cmd.ChatID, mock.Anything).
 					RunAndReturn(func(_ context.Context, _ domain.ChatID, mutate func(*domain.TrackSession) error) error {

@@ -18,3 +18,12 @@ metadata:
     base_url: ""
 scheduler:
   check_interval_sec: 60
+db:
+  access_type: "memory"
+  postgres:
+    host: "localhost"
+    port: 5432
+    database: "scrapper"
+    user: "postgres"
+    password: "postgres"
+    ssl_mode: "disable"

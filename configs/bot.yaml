@@ -13,3 +13,7 @@ scrapper:
     base_url: "http://localhost:8081"
   grpc:
     target: "localhost:8091"
+storage:
+  session:
+    ttl: 30m
+    max_size: 10000

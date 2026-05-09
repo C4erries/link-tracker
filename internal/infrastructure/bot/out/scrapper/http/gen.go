@@ -38,6 +38,18 @@ type LinkResponse struct {
 	Url  *string   `json:"url,omitempty"`
 }
 
+// LinkTagRequest defines model for LinkTagRequest.
+type LinkTagRequest struct {
+	Link *string `json:"link,omitempty"`
+	Tag  *string `json:"tag,omitempty"`
+}
+
+// ListLinkTagsResponse defines model for ListLinkTagsResponse.
+type ListLinkTagsResponse struct {
+	Size *int32    `json:"size,omitempty"`
+	Tags *[]string `json:"tags,omitempty"`
+}
+
 // ListLinksResponse defines model for ListLinksResponse.
 type ListLinksResponse struct {
 	Links *[]LinkResponse `json:"links,omitempty"`
@@ -64,11 +76,33 @@ type PostLinksParams struct {
 	TgChatId int64 `json:"Tg-Chat-Id"`
 }
 
+// DeleteLinksTagsParams defines parameters for DeleteLinksTags.
+type DeleteLinksTagsParams struct {
+	TgChatId int64 `json:"Tg-Chat-Id"`
+}
+
+// GetLinksTagsParams defines parameters for GetLinksTags.
+type GetLinksTagsParams struct {
+	Link     string `form:"link" json:"link"`
+	TgChatId int64  `json:"Tg-Chat-Id"`
+}
+
+// PostLinksTagsParams defines parameters for PostLinksTags.
+type PostLinksTagsParams struct {
+	TgChatId int64 `json:"Tg-Chat-Id"`
+}
+
 // DeleteLinksJSONRequestBody defines body for DeleteLinks for application/json ContentType.
 type DeleteLinksJSONRequestBody = RemoveLinkRequest
 
 // PostLinksJSONRequestBody defines body for PostLinks for application/json ContentType.
 type PostLinksJSONRequestBody = AddLinkRequest
+
+// DeleteLinksTagsJSONRequestBody defines body for DeleteLinksTags for application/json ContentType.
+type DeleteLinksTagsJSONRequestBody = LinkTagRequest
+
+// PostLinksTagsJSONRequestBody defines body for PostLinksTags for application/json ContentType.
+type PostLinksTagsJSONRequestBody = LinkTagRequest
 
 // RequestEditorFn  is the function signature for the RequestEditor callback function
 type RequestEditorFn func(ctx context.Context, req *http.Request) error
@@ -156,6 +190,19 @@ type ClientInterface interface {
 
 	PostLinks(ctx context.Context, params *PostLinksParams, body PostLinksJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// DeleteLinksTagsWithBody request with any body
+	DeleteLinksTagsWithBody(ctx context.Context, params *DeleteLinksTagsParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	DeleteLinksTags(ctx context.Context, params *DeleteLinksTagsParams, body DeleteLinksTagsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetLinksTags request
+	GetLinksTags(ctx context.Context, params *GetLinksTagsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostLinksTagsWithBody request with any body
+	PostLinksTagsWithBody(ctx context.Context, params *PostLinksTagsParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	PostLinksTags(ctx context.Context, params *PostLinksTagsParams, body PostLinksTagsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// DeleteTgChatId request
 	DeleteTgChatId(ctx context.Context, id int64, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -213,6 +260,66 @@ func (c *Client) PostLinksWithBody(ctx context.Context, params *PostLinksParams,
 
 func (c *Client) PostLinks(ctx context.Context, params *PostLinksParams, body PostLinksJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPostLinksRequest(c.Server, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) DeleteLinksTagsWithBody(ctx context.Context, params *DeleteLinksTagsParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteLinksTagsRequestWithBody(c.Server, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) DeleteLinksTags(ctx context.Context, params *DeleteLinksTagsParams, body DeleteLinksTagsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteLinksTagsRequest(c.Server, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetLinksTags(ctx context.Context, params *GetLinksTagsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetLinksTagsRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) PostLinksTagsWithBody(ctx context.Context, params *PostLinksTagsParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostLinksTagsRequestWithBody(c.Server, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) PostLinksTags(ctx context.Context, params *PostLinksTagsParams, body PostLinksTagsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostLinksTagsRequest(c.Server, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -393,6 +500,170 @@ func NewPostLinksRequestWithBody(server string, params *PostLinksParams, content
 	return req, nil
 }
 
+// NewDeleteLinksTagsRequest calls the generic DeleteLinksTags builder with application/json body
+func NewDeleteLinksTagsRequest(server string, params *DeleteLinksTagsParams, body DeleteLinksTagsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewDeleteLinksTagsRequestWithBody(server, params, "application/json", bodyReader)
+}
+
+// NewDeleteLinksTagsRequestWithBody generates requests for DeleteLinksTags with any type of body
+func NewDeleteLinksTagsRequestWithBody(server string, params *DeleteLinksTagsParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/links/tags")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("DELETE", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		var headerParam0 string
+
+		headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Tg-Chat-Id", params.TgChatId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: "int64"})
+		if err != nil {
+			return nil, err
+		}
+
+		req.Header.Set("Tg-Chat-Id", headerParam0)
+
+	}
+
+	return req, nil
+}
+
+// NewGetLinksTagsRequest generates requests for GetLinksTags
+func NewGetLinksTagsRequest(server string, params *GetLinksTagsParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/links/tags")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		queryValues := queryURL.Query()
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "link", params.Link, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uri"}); err != nil {
+			return nil, err
+		} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+			return nil, err
+		} else {
+			for k, v := range parsed {
+				for _, v2 := range v {
+					queryValues.Add(k, v2)
+				}
+			}
+		}
+
+		queryURL.RawQuery = queryValues.Encode()
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		var headerParam0 string
+
+		headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Tg-Chat-Id", params.TgChatId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: "int64"})
+		if err != nil {
+			return nil, err
+		}
+
+		req.Header.Set("Tg-Chat-Id", headerParam0)
+
+	}
+
+	return req, nil
+}
+
+// NewPostLinksTagsRequest calls the generic PostLinksTags builder with application/json body
+func NewPostLinksTagsRequest(server string, params *PostLinksTagsParams, body PostLinksTagsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostLinksTagsRequestWithBody(server, params, "application/json", bodyReader)
+}
+
+// NewPostLinksTagsRequestWithBody generates requests for PostLinksTags with any type of body
+func NewPostLinksTagsRequestWithBody(server string, params *PostLinksTagsParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/links/tags")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		var headerParam0 string
+
+		headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Tg-Chat-Id", params.TgChatId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: "int64"})
+		if err != nil {
+			return nil, err
+		}
+
+		req.Header.Set("Tg-Chat-Id", headerParam0)
+
+	}
+
+	return req, nil
+}
+
 // NewDeleteTgChatIdRequest generates requests for DeleteTgChatId
 func NewDeleteTgChatIdRequest(server string, id int64) (*http.Request, error) {
 	var err error
@@ -517,6 +788,19 @@ type ClientWithResponsesInterface interface {
 
 	PostLinksWithResponse(ctx context.Context, params *PostLinksParams, body PostLinksJSONRequestBody, reqEditors ...RequestEditorFn) (*PostLinksResponse, error)
 
+	// DeleteLinksTagsWithBodyWithResponse request with any body
+	DeleteLinksTagsWithBodyWithResponse(ctx context.Context, params *DeleteLinksTagsParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DeleteLinksTagsResponse, error)
+
+	DeleteLinksTagsWithResponse(ctx context.Context, params *DeleteLinksTagsParams, body DeleteLinksTagsJSONRequestBody, reqEditors ...RequestEditorFn) (*DeleteLinksTagsResponse, error)
+
+	// GetLinksTagsWithResponse request
+	GetLinksTagsWithResponse(ctx context.Context, params *GetLinksTagsParams, reqEditors ...RequestEditorFn) (*GetLinksTagsResponse, error)
+
+	// PostLinksTagsWithBodyWithResponse request with any body
+	PostLinksTagsWithBodyWithResponse(ctx context.Context, params *PostLinksTagsParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostLinksTagsResponse, error)
+
+	PostLinksTagsWithResponse(ctx context.Context, params *PostLinksTagsParams, body PostLinksTagsJSONRequestBody, reqEditors ...RequestEditorFn) (*PostLinksTagsResponse, error)
+
 	// DeleteTgChatIdWithResponse request
 	DeleteTgChatIdWithResponse(ctx context.Context, id int64, reqEditors ...RequestEditorFn) (*DeleteTgChatIdResponse, error)
 
@@ -591,6 +875,77 @@ func (r PostLinksResponse) Status() string {
 
 // StatusCode returns HTTPResponse.StatusCode
 func (r PostLinksResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type DeleteLinksTagsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON400      *ApiErrorResponse
+	JSON404      *ApiErrorResponse
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteLinksTagsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteLinksTagsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type GetLinksTagsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *ListLinkTagsResponse
+	JSON400      *ApiErrorResponse
+	JSON404      *ApiErrorResponse
+}
+
+// Status returns HTTPResponse.Status
+func (r GetLinksTagsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetLinksTagsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type PostLinksTagsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON400      *ApiErrorResponse
+	JSON404      *ApiErrorResponse
+	JSON409      *ApiErrorResponse
+}
+
+// Status returns HTTPResponse.Status
+func (r PostLinksTagsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostLinksTagsResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -684,6 +1039,49 @@ func (c *ClientWithResponses) PostLinksWithResponse(ctx context.Context, params 
 		return nil, err
 	}
 	return ParsePostLinksResponse(rsp)
+}
+
+// DeleteLinksTagsWithBodyWithResponse request with arbitrary body returning *DeleteLinksTagsResponse
+func (c *ClientWithResponses) DeleteLinksTagsWithBodyWithResponse(ctx context.Context, params *DeleteLinksTagsParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DeleteLinksTagsResponse, error) {
+	rsp, err := c.DeleteLinksTagsWithBody(ctx, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteLinksTagsResponse(rsp)
+}
+
+func (c *ClientWithResponses) DeleteLinksTagsWithResponse(ctx context.Context, params *DeleteLinksTagsParams, body DeleteLinksTagsJSONRequestBody, reqEditors ...RequestEditorFn) (*DeleteLinksTagsResponse, error) {
+	rsp, err := c.DeleteLinksTags(ctx, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteLinksTagsResponse(rsp)
+}
+
+// GetLinksTagsWithResponse request returning *GetLinksTagsResponse
+func (c *ClientWithResponses) GetLinksTagsWithResponse(ctx context.Context, params *GetLinksTagsParams, reqEditors ...RequestEditorFn) (*GetLinksTagsResponse, error) {
+	rsp, err := c.GetLinksTags(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetLinksTagsResponse(rsp)
+}
+
+// PostLinksTagsWithBodyWithResponse request with arbitrary body returning *PostLinksTagsResponse
+func (c *ClientWithResponses) PostLinksTagsWithBodyWithResponse(ctx context.Context, params *PostLinksTagsParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostLinksTagsResponse, error) {
+	rsp, err := c.PostLinksTagsWithBody(ctx, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostLinksTagsResponse(rsp)
+}
+
+func (c *ClientWithResponses) PostLinksTagsWithResponse(ctx context.Context, params *PostLinksTagsParams, body PostLinksTagsJSONRequestBody, reqEditors ...RequestEditorFn) (*PostLinksTagsResponse, error) {
+	rsp, err := c.PostLinksTags(ctx, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostLinksTagsResponse(rsp)
 }
 
 // DeleteTgChatIdWithResponse request returning *DeleteTgChatIdResponse
@@ -805,6 +1203,119 @@ func ParsePostLinksResponse(rsp *http.Response) (*PostLinksResponse, error) {
 		}
 		response.JSON200 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ApiErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ApiErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest ApiErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteLinksTagsResponse parses an HTTP response from a DeleteLinksTagsWithResponse call
+func ParseDeleteLinksTagsResponse(rsp *http.Response) (*DeleteLinksTagsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteLinksTagsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ApiErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ApiErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetLinksTagsResponse parses an HTTP response from a GetLinksTagsWithResponse call
+func ParseGetLinksTagsResponse(rsp *http.Response) (*GetLinksTagsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetLinksTagsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ListLinkTagsResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ApiErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ApiErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePostLinksTagsResponse parses an HTTP response from a PostLinksTagsWithResponse call
+func ParsePostLinksTagsResponse(rsp *http.Response) (*PostLinksTagsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostLinksTagsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
 		var dest ApiErrorResponse
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {

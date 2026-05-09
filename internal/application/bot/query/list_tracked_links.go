@@ -3,6 +3,7 @@ package query
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
 )
@@ -39,7 +40,7 @@ func NewListTrackedLinksHandler(querier TrackedLinksQueryGateway) (*ListTrackedL
 func (h *ListTrackedLinksHandler) Handle(ctx context.Context, chatID domain.ChatID, tagPtr *string) (ListTrackedLinksResult, error) {
 	result, err := h.querier.ListTrackedLinks(ctx, chatID, tagPtr)
 	if err != nil {
-		return ListTrackedLinksResult{}, err
+		return ListTrackedLinksResult{}, fmt.Errorf("list tracked links: %w", err)
 	}
 
 	return result, nil

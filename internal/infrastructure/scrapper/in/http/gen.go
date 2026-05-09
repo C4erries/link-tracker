@@ -34,6 +34,18 @@ type LinkResponse struct {
 	Url  *string   `json:"url,omitempty"`
 }
 
+// LinkTagRequest defines model for LinkTagRequest.
+type LinkTagRequest struct {
+	Link *string `json:"link,omitempty"`
+	Tag  *string `json:"tag,omitempty"`
+}
+
+// ListLinkTagsResponse defines model for ListLinkTagsResponse.
+type ListLinkTagsResponse struct {
+	Size *int32    `json:"size,omitempty"`
+	Tags *[]string `json:"tags,omitempty"`
+}
+
 // ListLinksResponse defines model for ListLinksResponse.
 type ListLinksResponse struct {
 	Links *[]LinkResponse `json:"links,omitempty"`
@@ -60,11 +72,33 @@ type PostLinksParams struct {
 	TgChatId int64 `json:"Tg-Chat-Id"`
 }
 
+// DeleteLinksTagsParams defines parameters for DeleteLinksTags.
+type DeleteLinksTagsParams struct {
+	TgChatId int64 `json:"Tg-Chat-Id"`
+}
+
+// GetLinksTagsParams defines parameters for GetLinksTags.
+type GetLinksTagsParams struct {
+	Link     string `form:"link" json:"link"`
+	TgChatId int64  `json:"Tg-Chat-Id"`
+}
+
+// PostLinksTagsParams defines parameters for PostLinksTags.
+type PostLinksTagsParams struct {
+	TgChatId int64 `json:"Tg-Chat-Id"`
+}
+
 // DeleteLinksJSONRequestBody defines body for DeleteLinks for application/json ContentType.
 type DeleteLinksJSONRequestBody = RemoveLinkRequest
 
 // PostLinksJSONRequestBody defines body for PostLinks for application/json ContentType.
 type PostLinksJSONRequestBody = AddLinkRequest
+
+// DeleteLinksTagsJSONRequestBody defines body for DeleteLinksTags for application/json ContentType.
+type DeleteLinksTagsJSONRequestBody = LinkTagRequest
+
+// PostLinksTagsJSONRequestBody defines body for PostLinksTags for application/json ContentType.
+type PostLinksTagsJSONRequestBody = LinkTagRequest
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -77,6 +111,15 @@ type ServerInterface interface {
 	// Добавить отслеживание ссылки
 	// (POST /links)
 	PostLinks(w http.ResponseWriter, r *http.Request, params PostLinksParams)
+	// Remove tag from tracked link
+	// (DELETE /links/tags)
+	DeleteLinksTags(w http.ResponseWriter, r *http.Request, params DeleteLinksTagsParams)
+	// List tracked link tags
+	// (GET /links/tags)
+	GetLinksTags(w http.ResponseWriter, r *http.Request, params GetLinksTagsParams)
+	// Add tag to tracked link
+	// (POST /links/tags)
+	PostLinksTags(w http.ResponseWriter, r *http.Request, params PostLinksTagsParams)
 	// Удалить чат
 	// (DELETE /tg-chat/{id})
 	DeleteTgChatId(w http.ResponseWriter, r *http.Request, id int64)
@@ -217,6 +260,153 @@ func (siw *ServerInterfaceWrapper) PostLinks(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.PostLinks(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteLinksTags operation middleware
+func (siw *ServerInterfaceWrapper) DeleteLinksTags(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteLinksTagsParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Tg-Chat-Id" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Tg-Chat-Id")]; found {
+		var TgChatId int64
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Tg-Chat-Id", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Tg-Chat-Id", valueList[0], &TgChatId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: "int64"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Tg-Chat-Id", Err: err})
+			return
+		}
+
+		params.TgChatId = TgChatId
+
+	} else {
+		err := fmt.Errorf("Header parameter Tg-Chat-Id is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Tg-Chat-Id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteLinksTags(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetLinksTags operation middleware
+func (siw *ServerInterfaceWrapper) GetLinksTags(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetLinksTagsParams
+
+	// ------------- Required query parameter "link" -------------
+
+	if paramValue := r.URL.Query().Get("link"); paramValue != "" {
+
+	} else {
+		siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "link"})
+		return
+	}
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "link", r.URL.Query(), &params.Link, runtime.BindQueryParameterOptions{Type: "string", Format: "uri"})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "link", Err: err})
+		return
+	}
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Tg-Chat-Id" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Tg-Chat-Id")]; found {
+		var TgChatId int64
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Tg-Chat-Id", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Tg-Chat-Id", valueList[0], &TgChatId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: "int64"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Tg-Chat-Id", Err: err})
+			return
+		}
+
+		params.TgChatId = TgChatId
+
+	} else {
+		err := fmt.Errorf("Header parameter Tg-Chat-Id is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Tg-Chat-Id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetLinksTags(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PostLinksTags operation middleware
+func (siw *ServerInterfaceWrapper) PostLinksTags(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PostLinksTagsParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Tg-Chat-Id" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Tg-Chat-Id")]; found {
+		var TgChatId int64
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Tg-Chat-Id", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Tg-Chat-Id", valueList[0], &TgChatId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: "int64"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Tg-Chat-Id", Err: err})
+			return
+		}
+
+		params.TgChatId = TgChatId
+
+	} else {
+		err := fmt.Errorf("Header parameter Tg-Chat-Id is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Tg-Chat-Id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PostLinksTags(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -399,6 +589,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc("DELETE "+options.BaseURL+"/links", wrapper.DeleteLinks)
 	m.HandleFunc("GET "+options.BaseURL+"/links", wrapper.GetLinks)
 	m.HandleFunc("POST "+options.BaseURL+"/links", wrapper.PostLinks)
+	m.HandleFunc("DELETE "+options.BaseURL+"/links/tags", wrapper.DeleteLinksTags)
+	m.HandleFunc("GET "+options.BaseURL+"/links/tags", wrapper.GetLinksTags)
+	m.HandleFunc("POST "+options.BaseURL+"/links/tags", wrapper.PostLinksTags)
 	m.HandleFunc("DELETE "+options.BaseURL+"/tg-chat/{id}", wrapper.DeleteTgChatId)
 	m.HandleFunc("POST "+options.BaseURL+"/tg-chat/{id}", wrapper.PostTgChatId)
 

@@ -2,6 +2,7 @@ package command
 
 import (
 	"context"
+	"fmt"
 
 	app "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/bot/ports"
@@ -13,27 +14,27 @@ type CancelTrackCommand struct {
 }
 
 type CancelTrackHandler struct {
-	tx         app.Tx
+	transactor app.Transactor
 	repository ports.TrackRepository
 }
 
-func NewCancelTrackHandler(tx app.Tx, repository ports.TrackRepository) (*CancelTrackHandler, error) {
+func NewCancelTrackHandler(transactor app.Transactor, repository ports.TrackRepository) (*CancelTrackHandler, error) {
 	if repository == nil {
 		return nil, ports.ErrTrackRepositoryNil
 	}
 
-	if tx == nil {
-		return nil, app.ErrTxNil
+	if transactor == nil {
+		return nil, app.ErrTransactorNil
 	}
 
 	return &CancelTrackHandler{
-		tx:         tx,
+		transactor: transactor,
 		repository: repository,
 	}, nil
 }
 
 func (h *CancelTrackHandler) Handle(ctx context.Context, cmd CancelTrackCommand) error {
-	err := h.tx.WithTx(ctx, func(ctx context.Context) error {
+	if err := h.transactor.WithTx(ctx, func(ctx context.Context) error {
 		return h.repository.Update(ctx, cmd.ChatID, func(session *domain.TrackSession) error {
 			session.PendingURL = ""
 			session.PendingTags = nil
@@ -41,7 +42,9 @@ func (h *CancelTrackHandler) Handle(ctx context.Context, cmd CancelTrackCommand)
 
 			return nil
 		})
-	})
+	}); err != nil {
+		return fmt.Errorf("cancel track tx: %w", err)
+	}
 
-	return err
+	return nil
 }

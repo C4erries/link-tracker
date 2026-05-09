@@ -28,8 +28,7 @@ func TestSenderSendLinkUpdate(t *testing.T) {
 		gotMethod = r.Method
 		gotPath = r.URL.Path
 
-		err := json.NewDecoder(r.Body).Decode(&gotBody)
-		require.NoError(t, err)
+		assert.NoError(t, json.NewDecoder(r.Body).Decode(&gotBody))
 
 		w.WriteHeader(http.StatusOK)
 	}))
@@ -48,7 +47,7 @@ func TestSenderSendLinkUpdate(t *testing.T) {
 
 	assert.Equal(t, http.MethodPost, gotMethod)
 	assert.Equal(t, "/updates", gotPath)
-	assert.Equal(t, float64(10), gotBody["id"])
+	assert.InEpsilon(t, float64(10), gotBody["id"], 0.0001)
 	assert.Equal(t, "https://github.com/user/repo", gotBody["url"])
 	assert.Equal(t, "updated", gotBody["description"])
 	assert.ElementsMatch(t, []any{float64(1), float64(2)}, gotBody["tgChatIds"])
@@ -72,6 +71,6 @@ func TestSenderSendLinkUpdateStatusError(t *testing.T) {
 		ChatIDs: []domain.ChatID{1},
 	})
 	require.Error(t, err)
-	assert.ErrorIs(t, err, bothttp.ErrUnexpectedStatus)
+	require.ErrorIs(t, err, bothttp.ErrUnexpectedStatus)
 	assert.Contains(t, err.Error(), "status=500")
 }

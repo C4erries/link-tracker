@@ -21,7 +21,7 @@ func TestNewStartHandler(t *testing.T) {
 
 	_, err := handlers.NewStartHandler(nil)
 	require.Error(t, err)
-	assert.ErrorIs(t, err, handlers.ErrRegisterChatUseCaseNil)
+	require.ErrorIs(t, err, handlers.ErrRegisterChatUseCaseNil)
 
 	register := handlermocks.NewRegisterChatUseCase(t)
 	h, err := handlers.NewStartHandler(register)

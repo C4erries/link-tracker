@@ -56,7 +56,7 @@ func (r *Runner) Run(ctx context.Context) error {
 	for {
 		select {
 		case <-ctx.Done():
-			return ctx.Err()
+			return fmt.Errorf("runner stopped: %w", ctx.Err())
 		case update, ok := <-updates:
 			if !ok {
 				r.logger.Info(
@@ -77,14 +77,14 @@ func (r *Runner) Run(ctx context.Context) error {
 				slog.Int("message_id", update.Message.MessageID),
 			)
 
-			out, err := r.dispatcher.Dispatch(ctx, im)
-			if err != nil {
+			out, dispatchErr := r.dispatcher.Dispatch(ctx, im)
+			if dispatchErr != nil {
 				r.logger.Error(
 					"dispatch message error",
 					slog.Int("update_id", update.UpdateID),
 					slog.Int("message_id", update.Message.MessageID),
 					slog.Int64("chat_id", im.ChatID),
-					slog.String("error", err.Error()),
+					slog.String("error", dispatchErr.Error()),
 				)
 
 				continue

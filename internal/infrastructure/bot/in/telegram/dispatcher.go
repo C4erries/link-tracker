@@ -59,7 +59,7 @@ func (d *Dispatcher) Dispatch(ctx context.Context, im IncomingMessage) (Outgoing
 				slog.String("error", err.Error()),
 			)
 
-			return OutgoingMessage{}, err
+			return OutgoingMessage{}, fmt.Errorf("cancel before command: %w", err)
 		}
 	}
 
@@ -88,7 +88,7 @@ func (d *Dispatcher) Dispatch(ctx context.Context, im IncomingMessage) (Outgoing
 			slog.String("error", err.Error()),
 		)
 
-		return OutgoingMessage{}, err
+		return OutgoingMessage{}, fmt.Errorf("handle command: %w", err)
 	}
 
 	if im.ChatID != out.ChatID {

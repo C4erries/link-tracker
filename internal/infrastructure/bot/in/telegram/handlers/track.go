@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/bot/command"
@@ -72,7 +73,7 @@ func (h *TrackHandler) Handle(ctx context.Context, im telegram.IncomingMessage) 
 			}, nil
 		}
 
-		return telegram.OutgoingMessage{}, err
+		return telegram.OutgoingMessage{}, fmt.Errorf("ensure chat registered: %w", err)
 	}
 
 	inlineURL, hasInlineURL := parseTrackInlineURL(im.Text)
@@ -80,7 +81,7 @@ func (h *TrackHandler) Handle(ctx context.Context, im telegram.IncomingMessage) 
 	if err := h.startTrackUseCase.Handle(ctx, command.StartTrackCommand{
 		ChatID: domain.ChatID(im.ChatID),
 	}); err != nil {
-		return telegram.OutgoingMessage{}, err
+		return telegram.OutgoingMessage{}, fmt.Errorf("start track: %w", err)
 	}
 
 	if hasInlineURL {
@@ -95,7 +96,7 @@ func (h *TrackHandler) Handle(ctx context.Context, im telegram.IncomingMessage) 
 				}, nil
 			}
 
-			return telegram.OutgoingMessage{}, err
+			return telegram.OutgoingMessage{}, fmt.Errorf("provide track url: %w", err)
 		}
 
 		return telegram.OutgoingMessage{
@@ -111,8 +112,10 @@ func (h *TrackHandler) Handle(ctx context.Context, im telegram.IncomingMessage) 
 }
 
 func parseTrackInlineURL(messageText string) (string, bool) {
+	const minFieldsWithArg = 2 // command + argument
+
 	fields := strings.Fields(strings.TrimSpace(messageText))
-	if len(fields) < 2 {
+	if len(fields) < minFieldsWithArg {
 		return "", false
 	}
 

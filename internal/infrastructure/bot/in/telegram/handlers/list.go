@@ -49,7 +49,7 @@ func (h *ListHandler) Handle(ctx context.Context, im telegram.IncomingMessage) (
 			}, nil
 		}
 
-		return telegram.OutgoingMessage{}, err
+		return telegram.OutgoingMessage{}, fmt.Errorf("list tracked links: %w", err)
 	}
 
 	if len(result.Links) == 0 {
@@ -74,8 +74,10 @@ func (h *ListHandler) Handle(ctx context.Context, im telegram.IncomingMessage) (
 }
 
 func parseListTag(messageText string) *string {
+	const minFieldsWithArg = 2 // command + argument
+
 	fields := strings.Fields(strings.TrimSpace(messageText))
-	if len(fields) < 2 {
+	if len(fields) < minFieldsWithArg {
 		return nil
 	}
 

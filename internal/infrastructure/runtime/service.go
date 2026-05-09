@@ -51,7 +51,7 @@ func Run(baseLogger *slog.Logger, spec *Spec) error {
 	}
 
 	if grpcListener != nil {
-		defer grpcListener.Close()
+		defer func() { _ = grpcListener.Close() }()
 	}
 
 	runErr := runPipeline(ctx, spec.PreRun, spec.Run)
@@ -139,7 +139,9 @@ func startGRPCServer(server *grpc.Server, addr string, stop context.CancelFunc) 
 		return nil, errCh, nil
 	}
 
-	listener, err := net.Listen("tcp", addr)
+	var lc net.ListenConfig
+
+	listener, err := lc.Listen(context.Background(), "tcp", addr)
 	if err != nil {
 		return nil, nil, fmt.Errorf("listen grpc server: %w", err)
 	}

@@ -2,6 +2,7 @@ package command
 
 import (
 	"context"
+	"fmt"
 	"strings"
 
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper"
@@ -36,7 +37,7 @@ func NewRemoveLinkHandler(repository ports.Repository) (*RemoveLinkHandler, erro
 func (h *RemoveLinkHandler) Handle(ctx context.Context, cmd RemoveLinkCommand) (RemoveLinkResult, error) {
 	record, err := h.repository.RemoveLink(ctx, cmd.ChatID, strings.TrimSpace(cmd.URL))
 	if err != nil {
-		return RemoveLinkResult{}, err
+		return RemoveLinkResult{}, fmt.Errorf("remove link: %w", err)
 	}
 
 	return RemoveLinkResult{

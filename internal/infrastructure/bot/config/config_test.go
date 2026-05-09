@@ -49,6 +49,12 @@ func TestLoad(t *testing.T) {
 					Target: config.DefaultScrapperGRPCTarget,
 				},
 			},
+			Storage: config.StorageConfig{
+				Session: config.SessionStorageConfig{
+					TTL:     config.DefaultSessionTTL,
+					MaxSize: config.DefaultSessionMaxSize,
+				},
+			},
 		}, got)
 	})
 
@@ -92,6 +98,12 @@ http:
 				},
 				GRPC: config.ScrapperGRPCConfig{
 					Target: config.DefaultScrapperGRPCTarget,
+				},
+			},
+			Storage: config.StorageConfig{
+				Session: config.SessionStorageConfig{
+					TTL:     config.DefaultSessionTTL,
+					MaxSize: config.DefaultSessionMaxSize,
 				},
 			},
 		}, got)

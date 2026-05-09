@@ -2,6 +2,7 @@ package command
 
 import (
 	"context"
+	"fmt"
 
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/ports"
@@ -25,5 +26,9 @@ func NewUnregisterChatHandler(repository ports.Repository) (*UnregisterChatHandl
 }
 
 func (h *UnregisterChatHandler) Handle(ctx context.Context, cmd UnregisterChatCommand) error {
-	return h.repository.RemoveChat(ctx, cmd.ChatID)
+	if err := h.repository.RemoveChat(ctx, cmd.ChatID); err != nil {
+		return fmt.Errorf("remove chat: %w", err)
+	}
+
+	return nil
 }

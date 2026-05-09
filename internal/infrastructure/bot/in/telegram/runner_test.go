@@ -87,6 +87,7 @@ func TestNewRunner(t *testing.T) {
 	}
 }
 
+//nolint:gocognit
 func TestRunnerRun(t *testing.T) {
 	t.Parallel()
 
@@ -235,7 +236,7 @@ func TestRunnerRun(t *testing.T) {
 				require.Error(t, err)
 
 				if tt.wantErr != nil {
-					assert.ErrorIs(t, err, tt.wantErr)
+					require.ErrorIs(t, err, tt.wantErr)
 				}
 
 				if tt.wantErrContains != "" {

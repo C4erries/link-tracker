@@ -26,15 +26,15 @@ func TestNewTrackHandler(t *testing.T) {
 
 	_, err := handlers.NewTrackHandler(nil, ensure, provide)
 	require.Error(t, err)
-	assert.ErrorIs(t, err, handlers.ErrStartTrackUseCaseNil)
+	require.ErrorIs(t, err, handlers.ErrStartTrackUseCaseNil)
 
 	_, err = handlers.NewTrackHandler(start, nil, provide)
 	require.Error(t, err)
-	assert.ErrorIs(t, err, handlers.ErrEnsureChatRegisteredUseCaseNil)
+	require.ErrorIs(t, err, handlers.ErrEnsureChatRegisteredUseCaseNil)
 
 	_, err = handlers.NewTrackHandler(start, ensure, nil)
 	require.Error(t, err)
-	assert.ErrorIs(t, err, handlers.ErrTrackProvideTrackURLUseCaseNil)
+	require.ErrorIs(t, err, handlers.ErrTrackProvideTrackURLUseCaseNil)
 
 	h, err := handlers.NewTrackHandler(start, ensure, provide)
 	require.NoError(t, err)

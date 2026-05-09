@@ -119,8 +119,8 @@ func (_c *Repository_AddLink_Call) RunAndReturn(run func(ctx context.Context, ch
 }
 
 // ListLinks provides a mock function for the type Repository
-func (_mock *Repository) ListLinks(ctx context.Context, chatID domain.ChatID) ([]ports.LinkRecord, error) {
-	ret := _mock.Called(ctx, chatID)
+func (_mock *Repository) ListLinks(ctx context.Context, chatID domain.ChatID, offset int32, limit int32) ([]ports.LinkRecord, error) {
+	ret := _mock.Called(ctx, chatID, offset, limit)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListLinks")
@@ -128,18 +128,18 @@ func (_mock *Repository) ListLinks(ctx context.Context, chatID domain.ChatID) ([
 
 	var r0 []ports.LinkRecord
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, domain.ChatID) ([]ports.LinkRecord, error)); ok {
-		return returnFunc(ctx, chatID)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, domain.ChatID, int32, int32) ([]ports.LinkRecord, error)); ok {
+		return returnFunc(ctx, chatID, offset, limit)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, domain.ChatID) []ports.LinkRecord); ok {
-		r0 = returnFunc(ctx, chatID)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, domain.ChatID, int32, int32) []ports.LinkRecord); ok {
+		r0 = returnFunc(ctx, chatID, offset, limit)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]ports.LinkRecord)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, domain.ChatID) error); ok {
-		r1 = returnFunc(ctx, chatID)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, domain.ChatID, int32, int32) error); ok {
+		r1 = returnFunc(ctx, chatID, offset, limit)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -154,11 +154,13 @@ type Repository_ListLinks_Call struct {
 // ListLinks is a helper method to define mock.On call
 //   - ctx context.Context
 //   - chatID domain.ChatID
-func (_e *Repository_Expecter) ListLinks(ctx interface{}, chatID interface{}) *Repository_ListLinks_Call {
-	return &Repository_ListLinks_Call{Call: _e.mock.On("ListLinks", ctx, chatID)}
+//   - offset int32
+//   - limit int32
+func (_e *Repository_Expecter) ListLinks(ctx interface{}, chatID interface{}, offset interface{}, limit interface{}) *Repository_ListLinks_Call {
+	return &Repository_ListLinks_Call{Call: _e.mock.On("ListLinks", ctx, chatID, offset, limit)}
 }
 
-func (_c *Repository_ListLinks_Call) Run(run func(ctx context.Context, chatID domain.ChatID)) *Repository_ListLinks_Call {
+func (_c *Repository_ListLinks_Call) Run(run func(ctx context.Context, chatID domain.ChatID, offset int32, limit int32)) *Repository_ListLinks_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -168,9 +170,19 @@ func (_c *Repository_ListLinks_Call) Run(run func(ctx context.Context, chatID do
 		if args[1] != nil {
 			arg1 = args[1].(domain.ChatID)
 		}
+		var arg2 int32
+		if args[2] != nil {
+			arg2 = args[2].(int32)
+		}
+		var arg3 int32
+		if args[3] != nil {
+			arg3 = args[3].(int32)
+		}
 		run(
 			arg0,
 			arg1,
+			arg2,
+			arg3,
 		)
 	})
 	return _c
@@ -181,7 +193,7 @@ func (_c *Repository_ListLinks_Call) Return(linkRecords []ports.LinkRecord, err 
 	return _c
 }
 
-func (_c *Repository_ListLinks_Call) RunAndReturn(run func(ctx context.Context, chatID domain.ChatID) ([]ports.LinkRecord, error)) *Repository_ListLinks_Call {
+func (_c *Repository_ListLinks_Call) RunAndReturn(run func(ctx context.Context, chatID domain.ChatID, offset int32, limit int32) ([]ports.LinkRecord, error)) *Repository_ListLinks_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -255,8 +267,8 @@ func (_c *Repository_ListSubscriptionsByLinkID_Call) RunAndReturn(run func(ctx c
 }
 
 // ListTrackedLinks provides a mock function for the type Repository
-func (_mock *Repository) ListTrackedLinks(ctx context.Context) ([]domain.TrackedLink, error) {
-	ret := _mock.Called(ctx)
+func (_mock *Repository) ListTrackedLinks(ctx context.Context, offset int32, limit int32) ([]domain.TrackedLink, error) {
+	ret := _mock.Called(ctx, offset, limit)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ListTrackedLinks")
@@ -264,18 +276,18 @@ func (_mock *Repository) ListTrackedLinks(ctx context.Context) ([]domain.Tracked
 
 	var r0 []domain.TrackedLink
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]domain.TrackedLink, error)); ok {
-		return returnFunc(ctx)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int32, int32) ([]domain.TrackedLink, error)); ok {
+		return returnFunc(ctx, offset, limit)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context) []domain.TrackedLink); ok {
-		r0 = returnFunc(ctx)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int32, int32) []domain.TrackedLink); ok {
+		r0 = returnFunc(ctx, offset, limit)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]domain.TrackedLink)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
-		r1 = returnFunc(ctx)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, int32, int32) error); ok {
+		r1 = returnFunc(ctx, offset, limit)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -289,18 +301,30 @@ type Repository_ListTrackedLinks_Call struct {
 
 // ListTrackedLinks is a helper method to define mock.On call
 //   - ctx context.Context
-func (_e *Repository_Expecter) ListTrackedLinks(ctx interface{}) *Repository_ListTrackedLinks_Call {
-	return &Repository_ListTrackedLinks_Call{Call: _e.mock.On("ListTrackedLinks", ctx)}
+//   - offset int32
+//   - limit int32
+func (_e *Repository_Expecter) ListTrackedLinks(ctx interface{}, offset interface{}, limit interface{}) *Repository_ListTrackedLinks_Call {
+	return &Repository_ListTrackedLinks_Call{Call: _e.mock.On("ListTrackedLinks", ctx, offset, limit)}
 }
 
-func (_c *Repository_ListTrackedLinks_Call) Run(run func(ctx context.Context)) *Repository_ListTrackedLinks_Call {
+func (_c *Repository_ListTrackedLinks_Call) Run(run func(ctx context.Context, offset int32, limit int32)) *Repository_ListTrackedLinks_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
+		var arg1 int32
+		if args[1] != nil {
+			arg1 = args[1].(int32)
+		}
+		var arg2 int32
+		if args[2] != nil {
+			arg2 = args[2].(int32)
+		}
 		run(
 			arg0,
+			arg1,
+			arg2,
 		)
 	})
 	return _c
@@ -311,7 +335,7 @@ func (_c *Repository_ListTrackedLinks_Call) Return(trackedLinks []domain.Tracked
 	return _c
 }
 
-func (_c *Repository_ListTrackedLinks_Call) RunAndReturn(run func(ctx context.Context) ([]domain.TrackedLink, error)) *Repository_ListTrackedLinks_Call {
+func (_c *Repository_ListTrackedLinks_Call) RunAndReturn(run func(ctx context.Context, offset int32, limit int32) ([]domain.TrackedLink, error)) *Repository_ListTrackedLinks_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -5,19 +5,22 @@ import (
 	"errors"
 	"strings"
 	"sync"
+	"time"
+
+	"github.com/hashicorp/golang-lru/v2/expirable"
 
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/slicesx"
 )
 
 type InMemoryStorage struct {
-	mu       sync.RWMutex
-	sessions map[domain.ChatID]domain.TrackSession
+	mu       sync.Mutex
+	sessions *expirable.LRU[domain.ChatID, domain.TrackSession]
 }
 
-func NewInMemoryStorage() *InMemoryStorage {
+func NewInMemoryStorage(ttl time.Duration, maxSize int) *InMemoryStorage {
 	return &InMemoryStorage{
-		sessions: make(map[domain.ChatID]domain.TrackSession),
+		sessions: expirable.NewLRU[domain.ChatID, domain.TrackSession](maxSize, nil, ttl),
 	}
 }
 
@@ -32,10 +35,10 @@ func NewTrackRepository(storage *InMemoryStorage) *TrackRepository {
 }
 
 func (r *TrackRepository) Get(_ context.Context, chatID domain.ChatID) (domain.TrackSession, error) {
-	r.storage.mu.RLock()
-	defer r.storage.mu.RUnlock()
+	r.storage.mu.Lock()
+	defer r.storage.mu.Unlock()
 
-	session, ok := r.storage.sessions[chatID]
+	session, ok := r.storage.sessions.Get(chatID)
 	if !ok {
 		return defaultSession(chatID), nil
 	}
@@ -63,13 +66,19 @@ func (r *TrackRepository) Update(
 	session.ChatID = chatID
 	session.PendingURL = strings.TrimSpace(session.PendingURL)
 	session.PendingTags = slicesx.CloneStrings(session.PendingTags)
-	r.storage.sessions[chatID] = session
+
+	if session.State == domain.TrackStateIdle {
+		r.storage.sessions.Remove(chatID)
+		return nil
+	}
+
+	r.storage.sessions.Add(chatID, session)
 
 	return nil
 }
 
 func (r *TrackRepository) ensureSessionLocked(chatID domain.ChatID) domain.TrackSession {
-	session, ok := r.storage.sessions[chatID]
+	session, ok := r.storage.sessions.Get(chatID)
 	if !ok {
 		return defaultSession(chatID)
 	}

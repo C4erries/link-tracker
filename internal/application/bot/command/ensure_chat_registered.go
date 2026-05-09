@@ -2,6 +2,7 @@ package command
 
 import (
 	"context"
+	"fmt"
 
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/bot/ports"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
@@ -26,5 +27,9 @@ func NewEnsureChatRegisteredHandler(scrapperGateway ports.ScrapperGateway) (*Ens
 }
 
 func (h *EnsureChatRegisteredHandler) Handle(ctx context.Context, cmd EnsureChatRegisteredCommand) error {
-	return h.scrapperGateway.EnsureChatRegistered(ctx, cmd.ChatID)
+	if err := h.scrapperGateway.EnsureChatRegistered(ctx, cmd.ChatID); err != nil {
+		return fmt.Errorf("ensure chat registered: %w", err)
+	}
+
+	return nil
 }

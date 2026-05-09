@@ -2,6 +2,7 @@ package command
 
 import (
 	"context"
+	"fmt"
 
 	app "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/bot/ports"
@@ -14,26 +15,26 @@ type StartTrackCommand struct {
 
 type StartTrackHandler struct {
 	repository ports.TrackRepository
-	tx         app.Tx
+	transactor app.Transactor
 }
 
-func NewStartTrackHandler(repository ports.TrackRepository, tx app.Tx) (*StartTrackHandler, error) {
+func NewStartTrackHandler(repository ports.TrackRepository, transactor app.Transactor) (*StartTrackHandler, error) {
 	if repository == nil {
 		return nil, ports.ErrTrackRepositoryNil
 	}
 
-	if tx == nil {
-		return nil, app.ErrTxNil
+	if transactor == nil {
+		return nil, app.ErrTransactorNil
 	}
 
 	return &StartTrackHandler{
 		repository: repository,
-		tx:         tx,
+		transactor: transactor,
 	}, nil
 }
 
 func (h *StartTrackHandler) Handle(ctx context.Context, cmd StartTrackCommand) error {
-	err := h.tx.WithTx(ctx, func(ctx context.Context) error {
+	err := h.transactor.WithTx(ctx, func(ctx context.Context) error {
 		return h.repository.Update(ctx, cmd.ChatID, func(session *domain.TrackSession) error {
 			session.PendingURL = ""
 			session.PendingTags = nil
@@ -43,7 +44,7 @@ func (h *StartTrackHandler) Handle(ctx context.Context, cmd StartTrackCommand) e
 		})
 	})
 	if err != nil {
-		return err
+		return fmt.Errorf("start track tx: %w", err)
 	}
 
 	return nil

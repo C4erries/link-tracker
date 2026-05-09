@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/ports"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
 )
 
@@ -38,6 +39,13 @@ type Config struct {
 	StackOverflowBaseURL string
 }
 
+const (
+	defaultHTTPTimeout      = 5 * time.Second
+	maxErrorBodyBytes       = 4 * 1024
+	githubRepoSegments      = 2 // owner/repo
+	stackoverflowMinSegment = 2 // questions/<id>
+)
+
 type Fetcher struct {
 	client               HTTPClient
 	gitHubBaseURL        string
@@ -47,7 +55,7 @@ type Fetcher struct {
 
 func NewFetcher(cfg Config, timeout time.Duration) (*Fetcher, error) {
 	if timeout <= 0 {
-		timeout = 5 * time.Second
+		timeout = defaultHTTPTimeout
 	}
 
 	return NewFetcherWithHTTPClient(cfg, &nethttp.Client{Timeout: timeout})
@@ -76,7 +84,6 @@ func NewFetcherWithHTTPClient(cfg Config, httpClient HTTPClient) (*Fetcher, erro
 	}, nil
 }
 
-//nolint:gocritic // interface contract uses value parameter.
 func (f *Fetcher) FetchLastUpdatedAt(ctx context.Context, link domain.TrackedLink) (time.Time, error) {
 	source := link.Source
 	if source == domain.LinkSourceUnknown {
@@ -84,20 +91,32 @@ func (f *Fetcher) FetchLastUpdatedAt(ctx context.Context, link domain.TrackedLin
 
 		source, ok = detectLinkSource(link.URL)
 		if !ok {
-			return time.Time{}, fmt.Errorf("%w: url=%q", ErrUnsupportedSource, link.URL)
+			return time.Time{}, fmt.Errorf("%w: url=%q", ports.ErrLinkUnsupportedSource, link.URL)
 		}
 	}
 
 	switch source {
 	case domain.LinkSourceGithubRepo:
-		return f.fetchGitHubRepoUpdatedAt(ctx, link.URL)
+		return mapFetchError(f.fetchGitHubRepoUpdatedAt(ctx, link.URL))
 	case domain.LinkSourceStackOverflowQuestion:
-		return f.fetchStackOverflowQuestionUpdatedAt(ctx, link.URL)
+		return mapFetchError(f.fetchStackOverflowQuestionUpdatedAt(ctx, link.URL))
 	case domain.LinkSourceUnknown:
-		return time.Time{}, fmt.Errorf("%w: source=%q", ErrUnsupportedSource, source)
+		return time.Time{}, fmt.Errorf("%w: source=%q", ports.ErrLinkUnsupportedSource, source)
 	default:
-		return time.Time{}, fmt.Errorf("%w: source=%q", ErrUnsupportedSource, source)
+		return time.Time{}, fmt.Errorf("%w: source=%q", ports.ErrLinkUnsupportedSource, source)
 	}
+}
+
+func mapFetchError(updatedAt time.Time, err error) (time.Time, error) {
+	if err == nil {
+		return updatedAt, nil
+	}
+
+	if errors.Is(err, ErrUnsupportedSource) {
+		return time.Time{}, fmt.Errorf("%w: %w", ports.ErrLinkUnsupportedSource, err)
+	}
+
+	return time.Time{}, err
 }
 
 func normalizeBaseURL(rawURL, fallback string, baseErr error) (string, error) {
@@ -108,7 +127,7 @@ func normalizeBaseURL(rawURL, fallback string, baseErr error) (string, error) {
 
 	parsed, err := url.ParseRequestURI(value)
 	if err != nil {
-		return "", fmt.Errorf("%w: %v", baseErr, err)
+		return "", fmt.Errorf("%w: %w", baseErr, err)
 	}
 
 	if parsed.Scheme == "" || parsed.Host == "" {
@@ -119,7 +138,7 @@ func normalizeBaseURL(rawURL, fallback string, baseErr error) (string, error) {
 }
 
 func wrapUnexpectedStatus(operation string, statusCode int, body io.Reader) error {
-	raw, _ := io.ReadAll(io.LimitReader(body, 4*1024))
+	raw, _ := io.ReadAll(io.LimitReader(body, maxErrorBodyBytes))
 
 	payload := strings.TrimSpace(string(raw))
 	if payload == "" {
@@ -140,11 +159,11 @@ func detectLinkSource(rawURL string) (domain.LinkSource, bool) {
 
 	switch host {
 	case "github.com":
-		if len(segments) == 2 {
+		if len(segments) == githubRepoSegments {
 			return domain.LinkSourceGithubRepo, true
 		}
 	case "stackoverflow.com":
-		if len(segments) >= 2 && (segments[0] == "questions" || segments[0] == "q") {
+		if len(segments) >= stackoverflowMinSegment && (segments[0] == "questions" || segments[0] == "q") {
 			if _, err = strconv.ParseInt(segments[1], 10, 64); err == nil {
 				return domain.LinkSourceStackOverflowQuestion, true
 			}
