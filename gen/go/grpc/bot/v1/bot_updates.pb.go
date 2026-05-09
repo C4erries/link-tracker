@@ -22,30 +22,30 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-type LinkUpdate struct {
+type SendLinkUpdateRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
-	Url           string                 `protobuf:"bytes,2,opt,name=url,proto3" json:"url,omitempty"`
-	Description   string                 `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
+	LinkId        int64                  `protobuf:"varint,1,opt,name=link_id,json=linkId,proto3" json:"link_id,omitempty"`
+	LinkUrl       string                 `protobuf:"bytes,2,opt,name=link_url,json=linkUrl,proto3" json:"link_url,omitempty"`
+	Message       string                 `protobuf:"bytes,3,opt,name=message,proto3" json:"message,omitempty"`
 	TgChatIds     []int64                `protobuf:"varint,4,rep,packed,name=tg_chat_ids,json=tgChatIds,proto3" json:"tg_chat_ids,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *LinkUpdate) Reset() {
-	*x = LinkUpdate{}
+func (x *SendLinkUpdateRequest) Reset() {
+	*x = SendLinkUpdateRequest{}
 	mi := &file_api_grpc_bot_v1_bot_updates_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *LinkUpdate) String() string {
+func (x *SendLinkUpdateRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*LinkUpdate) ProtoMessage() {}
+func (*SendLinkUpdateRequest) ProtoMessage() {}
 
-func (x *LinkUpdate) ProtoReflect() protoreflect.Message {
+func (x *SendLinkUpdateRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_api_grpc_bot_v1_bot_updates_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -57,33 +57,33 @@ func (x *LinkUpdate) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use LinkUpdate.ProtoReflect.Descriptor instead.
-func (*LinkUpdate) Descriptor() ([]byte, []int) {
+// Deprecated: Use SendLinkUpdateRequest.ProtoReflect.Descriptor instead.
+func (*SendLinkUpdateRequest) Descriptor() ([]byte, []int) {
 	return file_api_grpc_bot_v1_bot_updates_proto_rawDescGZIP(), []int{0}
 }
 
-func (x *LinkUpdate) GetId() int64 {
+func (x *SendLinkUpdateRequest) GetLinkId() int64 {
 	if x != nil {
-		return x.Id
+		return x.LinkId
 	}
 	return 0
 }
 
-func (x *LinkUpdate) GetUrl() string {
+func (x *SendLinkUpdateRequest) GetLinkUrl() string {
 	if x != nil {
-		return x.Url
+		return x.LinkUrl
 	}
 	return ""
 }
 
-func (x *LinkUpdate) GetDescription() string {
+func (x *SendLinkUpdateRequest) GetMessage() string {
 	if x != nil {
-		return x.Description
+		return x.Message
 	}
 	return ""
 }
 
-func (x *LinkUpdate) GetTgChatIds() []int64 {
+func (x *SendLinkUpdateRequest) GetTgChatIds() []int64 {
 	if x != nil {
 		return x.TgChatIds
 	}
@@ -170,12 +170,11 @@ var File_api_grpc_bot_v1_bot_updates_proto protoreflect.FileDescriptor
 
 const file_api_grpc_bot_v1_bot_updates_proto_rawDesc = "" +
 	"\n" +
-	"!api/grpc/bot/v1/bot_updates.proto\x12\x13link_tracker.bot.v1\x1a\x1bgoogle/protobuf/empty.proto\"p\n" +
-	"\n" +
-	"LinkUpdate\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x10\n" +
-	"\x03url\x18\x02 \x01(\tR\x03url\x12 \n" +
-	"\vdescription\x18\x03 \x01(\tR\vdescription\x12\x1e\n" +
+	"!api/grpc/bot/v1/bot_updates.proto\x12\x13link_tracker.bot.v1\x1a\x1bgoogle/protobuf/empty.proto\"\x85\x01\n" +
+	"\x15SendLinkUpdateRequest\x12\x17\n" +
+	"\alink_id\x18\x01 \x01(\x03R\x06linkId\x12\x19\n" +
+	"\blink_url\x18\x02 \x01(\tR\alinkUrl\x12\x18\n" +
+	"\amessage\x18\x03 \x01(\tR\amessage\x12\x1e\n" +
 	"\vtg_chat_ids\x18\x04 \x03(\x03R\ttgChatIds\"\xbc\x01\n" +
 	"\x10ApiErrorResponse\x12 \n" +
 	"\vdescription\x18\x01 \x01(\tR\vdescription\x12\x12\n" +
@@ -184,9 +183,9 @@ const file_api_grpc_bot_v1_bot_updates_proto_rawDesc = "" +
 	"\x11exception_message\x18\x04 \x01(\tR\x10exceptionMessage\x12\x1e\n" +
 	"\n" +
 	"stacktrace\x18\x05 \x03(\tR\n" +
-	"stacktrace2^\n" +
-	"\x11BotUpdatesService\x12I\n" +
-	"\x0eSendLinkUpdate\x12\x1f.link_tracker.bot.v1.LinkUpdate\x1a\x16.google.protobuf.EmptyBcZagitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/gen/go/grpc/bot/v1;botv1b\x06proto3"
+	"stacktrace2i\n" +
+	"\x11BotUpdatesService\x12T\n" +
+	"\x0eSendLinkUpdate\x12*.link_tracker.bot.v1.SendLinkUpdateRequest\x1a\x16.google.protobuf.EmptyBcZagitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/gen/go/grpc/bot/v1;botv1b\x06proto3"
 
 var (
 	file_api_grpc_bot_v1_bot_updates_proto_rawDescOnce sync.Once
@@ -202,12 +201,12 @@ func file_api_grpc_bot_v1_bot_updates_proto_rawDescGZIP() []byte {
 
 var file_api_grpc_bot_v1_bot_updates_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
 var file_api_grpc_bot_v1_bot_updates_proto_goTypes = []any{
-	(*LinkUpdate)(nil),       // 0: link_tracker.bot.v1.LinkUpdate
-	(*ApiErrorResponse)(nil), // 1: link_tracker.bot.v1.ApiErrorResponse
-	(*emptypb.Empty)(nil),    // 2: google.protobuf.Empty
+	(*SendLinkUpdateRequest)(nil), // 0: link_tracker.bot.v1.SendLinkUpdateRequest
+	(*ApiErrorResponse)(nil),      // 1: link_tracker.bot.v1.ApiErrorResponse
+	(*emptypb.Empty)(nil),         // 2: google.protobuf.Empty
 }
 var file_api_grpc_bot_v1_bot_updates_proto_depIdxs = []int32{
-	0, // 0: link_tracker.bot.v1.BotUpdatesService.SendLinkUpdate:input_type -> link_tracker.bot.v1.LinkUpdate
+	0, // 0: link_tracker.bot.v1.BotUpdatesService.SendLinkUpdate:input_type -> link_tracker.bot.v1.SendLinkUpdateRequest
 	2, // 1: link_tracker.bot.v1.BotUpdatesService.SendLinkUpdate:output_type -> google.protobuf.Empty
 	1, // [1:2] is the sub-list for method output_type
 	0, // [0:1] is the sub-list for method input_type

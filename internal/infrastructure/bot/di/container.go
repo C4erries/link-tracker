@@ -452,6 +452,10 @@ func newIncomingTransport(
 			return incomingTransport{}, fmt.Errorf("register updates http handler: %w", err)
 		}
 
+		if err = httpin.RegisterHealthRoute(mux); err != nil {
+			return incomingTransport{}, fmt.Errorf("register health route: %w", err)
+		}
+
 		return incomingTransport{
 			httpServer: &nethttp.Server{
 				Addr:              cfg.HTTP.Addr,
@@ -470,7 +474,17 @@ func newIncomingTransport(
 			return incomingTransport{}, fmt.Errorf("register updates grpc handler: %w", err)
 		}
 
+		healthMux := nethttp.NewServeMux()
+		if err = httpin.RegisterHealthRoute(healthMux); err != nil {
+			return incomingTransport{}, fmt.Errorf("register health route: %w", err)
+		}
+
 		return incomingTransport{
+			httpServer: &nethttp.Server{
+				Addr:              cfg.HTTP.Addr,
+				Handler:           healthMux,
+				ReadHeaderTimeout: httpReadHeaderTimeout,
+			},
 			grpcServer: grpcServer,
 			grpcAddr:   cfg.GRPC.Addr,
 		}, nil

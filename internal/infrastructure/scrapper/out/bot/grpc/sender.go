@@ -19,10 +19,11 @@ import (
 const defaultCallTimeout = 5 * time.Second
 
 var (
-	ErrTargetRequired        = errors.New("bot grpc target is required")
-	ErrUnexpectedGRPCError   = errors.New("unexpected grpc error")
-	ErrLinkUpdateURLRequired = errors.New("link update url is required")
-	ErrChatIDsRequired       = errors.New("link update chat ids are required")
+	ErrTargetRequired            = errors.New("bot grpc target is required")
+	ErrUnexpectedGRPCError       = errors.New("unexpected grpc error")
+	ErrLinkUpdateURLRequired     = errors.New("link update url is required")
+	ErrLinkUpdateMessageRequired = errors.New("link update message is required")
+	ErrChatIDsRequired           = errors.New("link update chat ids are required")
 )
 
 type Sender struct {
@@ -69,9 +70,14 @@ func (s *Sender) Close() error {
 }
 
 func (s *Sender) SendLinkUpdate(ctx context.Context, update ports.LinkUpdate) error {
-	urlValue := strings.TrimSpace(update.URL)
+	urlValue := strings.TrimSpace(update.LinkURL)
 	if urlValue == "" {
 		return ErrLinkUpdateURLRequired
+	}
+
+	message := strings.TrimSpace(update.Message)
+	if message == "" {
+		return ErrLinkUpdateMessageRequired
 	}
 
 	if len(update.ChatIDs) == 0 {
@@ -81,11 +87,11 @@ func (s *Sender) SendLinkUpdate(ctx context.Context, update ports.LinkUpdate) er
 	callCtx, cancel := withTimeout(ctx, s.timeout)
 	defer cancel()
 
-	_, err := s.client.SendLinkUpdate(callCtx, &botv1.LinkUpdate{
-		Id:          update.ID,
-		Url:         urlValue,
-		Description: strings.TrimSpace(update.Description),
-		TgChatIds:   mapChatIDs(update.ChatIDs),
+	_, err := s.client.SendLinkUpdate(callCtx, &botv1.SendLinkUpdateRequest{
+		LinkId:    update.ID,
+		LinkUrl:   urlValue,
+		Message:   message,
+		TgChatIds: mapChatIDs(update.ChatIDs),
 	})
 	if err != nil {
 		return wrapGRPCError("send link update", err)

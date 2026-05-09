@@ -4,12 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/ports"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
-	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/slicesx"
 )
 
 type AddLinkCommand struct {
@@ -67,7 +67,7 @@ func (h *AddLinkHandler) Handle(ctx context.Context, cmd AddLinkCommand) (AddLin
 		ctx,
 		cmd.ChatID,
 		linkURL,
-		slicesx.CloneStrings(cmd.Tags),
+		slices.Clone(cmd.Tags),
 	)
 	if err != nil {
 		return AddLinkResult{}, fmt.Errorf("add link: %w", err)
@@ -76,6 +76,6 @@ func (h *AddLinkHandler) Handle(ctx context.Context, cmd AddLinkCommand) (AddLin
 	return AddLinkResult{
 		ID:   record.ID,
 		URL:  record.URL,
-		Tags: slicesx.CloneStrings(record.Tags),
+		Tags: slices.Clone(record.Tags),
 	}, nil
 }

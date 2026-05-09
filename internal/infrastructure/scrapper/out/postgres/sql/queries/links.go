@@ -3,6 +3,7 @@ package queries
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -48,6 +49,69 @@ func (q *Querier) ListTrackedLinks(ctx context.Context, offset, limit int32) ([]
 	rows, err := connection.Query(ctx, sql, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list tracked links: %w", err)
+	}
+	defer rows.Close()
+
+	records := make([]domain.TrackedLink, 0)
+
+	for rows.Next() {
+		var (
+			trackedLink           domain.TrackedLink
+			lastCheckedAt         pgtype.Timestamptz
+			lastObservedUpdatedAt pgtype.Timestamptz
+		)
+
+		err = rows.Scan(
+			&trackedLink.ID,
+			&trackedLink.URL,
+			&trackedLink.Source,
+			&lastCheckedAt,
+			&lastObservedUpdatedAt,
+		)
+		if err != nil {
+			return nil, fmt.Errorf("scan tracked link record: %w", err)
+		}
+
+		if lastCheckedAt.Valid {
+			trackedLink.LastCheckedAt = lastCheckedAt.Time.UTC()
+		}
+
+		if lastObservedUpdatedAt.Valid {
+			trackedLink.LastObservedUpdatedAt = lastObservedUpdatedAt.Time.UTC()
+		}
+
+		records = append(records, trackedLink)
+	}
+
+	if err = rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate tracked links: %w", err)
+	}
+
+	return records, nil
+}
+
+func (q *Querier) FindTrackedLinksForCheck(ctx context.Context, checkedBefore time.Time, limit uint64) ([]domain.TrackedLink, error) {
+	connection := postgres.GetConnection(ctx, q.db)
+
+	rows, err := connection.Query(
+		ctx,
+		`
+			SELECT
+				l.id,
+				l.url,
+				l.source,
+				l.last_checked_at,
+				l.last_observed_updated_at
+			FROM links l
+			WHERE l.last_checked_at IS NULL OR l.last_checked_at < $1
+			ORDER BY l.last_checked_at NULLS FIRST, l.id
+			LIMIT $2
+		`,
+		checkedBefore,
+		limit,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("find tracked links for check: %w", err)
 	}
 	defer rows.Close()
 

@@ -25,7 +25,7 @@ services:
       - ./migrations:/migrations
     command: [
       "-path", "/migrations",
-      "-database", "postgres://postgres:postgres@postgres:5432/scrapper?sslmode=disable",
+      "-database", "postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:${POSTGRES_PORT:-5432}/${POSTGRES_DB:-scrapper}?sslmode=disable",
       "up"
       ]
     restart: "no"
@@ -37,9 +37,17 @@ services:
       dockerfile: Dockerfile
       target: scrapper
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost${APP_SCRAPPER_HTTP_ADDR:-:8081}/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
     depends_on:
       postgres:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     environment:
       APP_SCRAPPER_CONFIG_PATH: /app/configs/scrapper.yaml
       APP_SCRAPPER_HTTP_ADDR: :8081
@@ -71,8 +79,15 @@ services:
       dockerfile: Dockerfile
       target: bot
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost${APP_BOT_HTTP_ADDR:-:8080}/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     depends_on:
-      - scrapper
+      scrapper:
+        condition: service_healthy
     environment:
       APP_BOT_CONFIG_PATH: /app/configs/bot.yaml
       APP_BOT_TELEGRAM_TOKEN: ${APP_BOT_TELEGRAM_TOKEN:?APP_BOT_TELEGRAM_TOKEN is required}

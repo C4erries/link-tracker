@@ -8,16 +8,16 @@ info:
 paths:
   /updates:
     post:
-      summary: Отправить обновление
+      summary: Отправить уведомление об обновлении ссылки
       requestBody:
+        required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/LinkUpdate'
-        required: true
+              $ref: '#/components/schemas/SendLinkUpdateRequest'
       responses:
         '200':
-          description: Обновление обработано
+          description: Уведомление обработано
         '400':
           description: Некорректные параметры запроса
           content:
@@ -41,19 +41,31 @@ components:
           type: array
           items:
             type: string
-    LinkUpdate:
+    SendLinkUpdateRequest:
       type: object
+      additionalProperties: false
+      required:
+        - linkId
+        - linkUrl
+        - message
+        - tgChatIds
       properties:
-        id:
+        linkId:
           type: integer
           format: int64
-        url:
+          description: Внутренний идентификатор отслеживаемой ссылки
+        linkUrl:
           type: string
           format: uri
-        description:
+          description: Канонический URL отслеживаемой ссылки
+        message:
           type: string
+          minLength: 1
+          description: Готовый текст уведомления для пользователя
         tgChatIds:
           type: array
+          minItems: 1
+          description: Идентификаторы Telegram-чатов, которые должны получить уведомление
           items:
             type: integer
             format: int64

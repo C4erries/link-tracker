@@ -10,7 +10,6 @@ import (
 	"github.com/hashicorp/golang-lru/v2/expirable"
 
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
-	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/slicesx"
 )
 
 type InMemoryStorage struct {
@@ -65,7 +64,7 @@ func (r *TrackRepository) Update(
 
 	session.ChatID = chatID
 	session.PendingURL = strings.TrimSpace(session.PendingURL)
-	session.PendingTags = slicesx.CloneStrings(session.PendingTags)
+	session.PendingTags = clonePendingTags(session.PendingTags)
 
 	if session.State == domain.TrackStateIdle {
 		r.storage.sessions.Remove(chatID)
@@ -98,6 +97,14 @@ func cloneTrackSession(session domain.TrackSession) domain.TrackSession {
 		ChatID:      session.ChatID,
 		State:       session.State,
 		PendingURL:  session.PendingURL,
-		PendingTags: slicesx.CloneStrings(session.PendingTags),
+		PendingTags: clonePendingTags(session.PendingTags),
 	}
+}
+
+func clonePendingTags(values []string) []string {
+	if len(values) == 0 {
+		return nil
+	}
+
+	return append([]string(nil), values...)
 }

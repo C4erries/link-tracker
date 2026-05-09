@@ -6,6 +6,7 @@ import (
 	"fmt"
 	nethttp "net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -13,7 +14,6 @@ import (
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/bot/query"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/transporterrors"
-	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/slicesx"
 )
 
 var (
@@ -137,7 +137,7 @@ func (g *Gateway) AddLink(
 	}
 
 	if len(tags) > 0 {
-		normalizedTags := slicesx.CloneStrings(tags)
+		normalizedTags := slices.Clone(tags)
 		body.Tags = &normalizedTags
 	}
 
@@ -361,7 +361,7 @@ func mapLinkResponseToQuery(link LinkResponse) query.TrackedLinkListItem {
 
 	var tags []string
 	if link.Tags != nil {
-		tags = slicesx.CloneStrings(*link.Tags)
+		tags = slices.Clone(*link.Tags)
 	}
 
 	return query.TrackedLinkListItem{

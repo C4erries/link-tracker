@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/bot/ports"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
@@ -117,7 +118,7 @@ func (h *ProcessTrackInputHandler) handleAwaitingURL(ctx context.Context, cmd Pr
 func (h *ProcessTrackInputHandler) handleAwaitingTags(ctx context.Context, cmd ProcessTrackInputCommand) (ProcessTrackInputResult, error) {
 	_, err := h.provideTrackTagsUseCase.Handle(ctx, ProvideTrackTagsCommand{
 		ChatID: cmd.ChatID,
-		Tags:   cloneValues(cmd.Values),
+		Tags:   slices.Clone(cmd.Values),
 	})
 	if err != nil {
 		switch {
@@ -137,15 +138,4 @@ func (h *ProcessTrackInputHandler) handleAwaitingTags(ctx context.Context, cmd P
 	}
 
 	return ProcessTrackInputResult{Status: ProcessTrackInputStatusCompleted}, nil
-}
-
-func cloneValues(values []string) []string {
-	if len(values) == 0 {
-		return nil
-	}
-
-	out := make([]string, len(values))
-	copy(out, values)
-
-	return out
 }

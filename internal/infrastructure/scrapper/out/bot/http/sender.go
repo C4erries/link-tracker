@@ -14,11 +14,12 @@ import (
 )
 
 var (
-	ErrBaseURLInvalid        = errors.New("bot base url is invalid")
-	ErrHTTPClientNil         = errors.New("http client is nil")
-	ErrUnexpectedStatus      = errors.New("unexpected status code")
-	ErrLinkUpdateURLRequired = errors.New("link update url is required")
-	ErrChatIDsRequired       = errors.New("link update chat ids are required")
+	ErrBaseURLInvalid            = errors.New("bot base url is invalid")
+	ErrHTTPClientNil             = errors.New("http client is nil")
+	ErrUnexpectedStatus          = errors.New("unexpected status code")
+	ErrLinkUpdateURLRequired     = errors.New("link update url is required")
+	ErrLinkUpdateMessageRequired = errors.New("link update message is required")
+	ErrChatIDsRequired           = errors.New("link update chat ids are required")
 )
 
 type HTTPClient interface {
@@ -58,9 +59,14 @@ func NewSenderWithHTTPClient(baseURL string, httpClient HTTPClient) (*Sender, er
 }
 
 func (s *Sender) SendLinkUpdate(ctx context.Context, update ports.LinkUpdate) error {
-	urlValue := strings.TrimSpace(update.URL)
+	urlValue := strings.TrimSpace(update.LinkURL)
 	if urlValue == "" {
 		return ErrLinkUpdateURLRequired
+	}
+
+	message := strings.TrimSpace(update.Message)
+	if message == "" {
+		return ErrLinkUpdateMessageRequired
 	}
 
 	if len(update.ChatIDs) == 0 {
@@ -68,14 +74,10 @@ func (s *Sender) SendLinkUpdate(ctx context.Context, update ports.LinkUpdate) er
 	}
 
 	payload := PostUpdatesJSONRequestBody{
-		Id:        &update.ID,
-		Url:       &urlValue,
-		TgChatIds: slicePtr(mapChatIDs(update.ChatIDs)),
-	}
-
-	description := strings.TrimSpace(update.Description)
-	if description != "" {
-		payload.Description = &description
+		LinkId:    update.ID,
+		LinkUrl:   urlValue,
+		Message:   message,
+		TgChatIds: mapChatIDs(update.ChatIDs),
 	}
 
 	response, err := s.client.PostUpdatesWithResponse(ctx, payload)
@@ -145,15 +147,4 @@ func mapChatIDs(chatIDs []domain.ChatID) []int64 {
 	}
 
 	return mapped
-}
-
-func slicePtr(values []int64) *[]int64 {
-	if len(values) == 0 {
-		return nil
-	}
-
-	cloned := make([]int64, len(values))
-	copy(cloned, values)
-
-	return &cloned
 }

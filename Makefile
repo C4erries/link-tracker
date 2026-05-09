@@ -2,6 +2,8 @@ COVERAGE_FILE ?= coverage.out
 
 # Get all directories in cmd/ as available modules
 MODULES := $(notdir $(wildcard cmd/*))
+PROTO_FILES := $(wildcard api/grpc/*/v1/*.proto)
+GO_MODULE := $(shell go list -m)
 COMPOSE := docker compose
 COMPOSE_ENV_FILE :=
 
@@ -28,6 +30,7 @@ help:
 	@echo   make up - Run docker compose with services from docker-compose.yml
 	@echo   make test - Run all tests with race and coverage
 	@echo   make test-integration - Run integration tests in Docker (Testcontainers)
+	@echo   make generate-grpc - Generate Go gRPC files from proto contracts
 	@echo Modules: $(MODULES)
 
 .PHONY: build
@@ -67,3 +70,7 @@ lint:
 .PHONY: up
 up:
 	@$(COMPOSE) $(COMPOSE_ENV_FILE) up --build
+
+.PHONY: generate-grpc
+generate-grpc:
+	@protoc -I . --go_out=. --go_opt=module=$(GO_MODULE) --go-grpc_out=. --go-grpc_opt=module=$(GO_MODULE) $(PROTO_FILES)

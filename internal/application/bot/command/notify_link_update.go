@@ -11,15 +11,13 @@ import (
 )
 
 var (
-	ErrLinkUpdateURLRequired     = errors.New("link update url is required")
+	ErrLinkUpdateMessageRequired = errors.New("link update message is required")
 	ErrLinkUpdateChatIDsRequired = errors.New("link update chat ids are required")
 )
 
 type NotifyLinkUpdateCommand struct {
-	ID          int64
-	URL         string
-	Description string
-	ChatIDs     []domain.ChatID
+	Message string
+	ChatIDs []domain.ChatID
 }
 
 type NotifyLinkUpdateHandler struct {
@@ -35,31 +33,20 @@ func NewNotifyLinkUpdateHandler(sender ports.NotificationSender) (*NotifyLinkUpd
 }
 
 func (h *NotifyLinkUpdateHandler) Handle(ctx context.Context, cmd NotifyLinkUpdateCommand) error {
-	url := strings.TrimSpace(cmd.URL)
-	if url == "" {
-		return ErrLinkUpdateURLRequired
+	message := strings.TrimSpace(cmd.Message)
+	if message == "" {
+		return ErrLinkUpdateMessageRequired
 	}
 
 	if len(cmd.ChatIDs) == 0 {
 		return ErrLinkUpdateChatIDsRequired
 	}
 
-	text := formatLinkUpdateNotificationText(url, cmd.Description)
-
 	for _, chatID := range cmd.ChatIDs {
-		if err := h.sender.SendNotification(ctx, chatID, text); err != nil {
+		if err := h.sender.SendNotification(ctx, chatID, message); err != nil {
 			return fmt.Errorf("send notification to chat %d: %w", chatID, err)
 		}
 	}
 
 	return nil
-}
-
-func formatLinkUpdateNotificationText(url, description string) string {
-	description = strings.TrimSpace(description)
-	if description == "" {
-		return fmt.Sprintf("Link updated: %s", url)
-	}
-
-	return fmt.Sprintf("Link updated: %s\n%s", url, description)
 }

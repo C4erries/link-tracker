@@ -7,13 +7,13 @@ option go_package = "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks
 import "google/protobuf/empty.proto";
 
 service BotUpdatesService {
-  rpc SendLinkUpdate(LinkUpdate) returns (google.protobuf.Empty);
+  rpc SendLinkUpdate(SendLinkUpdateRequest) returns (google.protobuf.Empty);
 }
 
-message LinkUpdate {
-  int64 id = 1;
-  string url = 2;
-  string description = 3;
+message SendLinkUpdateRequest {
+  int64 link_id = 1;
+  string link_url = 2;
+  string message = 3;
   repeated int64 tg_chat_ids = 4;
 }
 

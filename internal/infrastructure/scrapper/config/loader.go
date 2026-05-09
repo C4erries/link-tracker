@@ -12,6 +12,8 @@ const (
 	DefaultBotTimeoutSec      = 5
 	DefaultMetadataTimeoutSec = 3
 	DefaultCheckIntervalSec   = 60
+	DefaultBatchSize          = 500
+	DefaultWorkers            = 4
 	DefaultGRPCAddr           = ":8091"
 	DefaultBotTransport       = TransportHTTP
 	DefaultBotGRPCTarget      = "localhost:8090"
@@ -77,6 +79,8 @@ type StackOverflowConfig struct {
 
 type SchedulerConfig struct {
 	CheckIntervalSec int `mapstructure:"check_interval_sec"`
+	BatchSize        int `mapstructure:"batch_size"`
+	Workers          int `mapstructure:"workers"`
 }
 
 type DBConfig struct {
@@ -169,6 +173,14 @@ func (c *Config) validate() error {
 
 	if c.Scheduler.CheckIntervalSec <= 0 {
 		return errors.New("scheduler.check_interval_sec must be greater than zero")
+	}
+
+	if c.Scheduler.BatchSize < 50 || c.Scheduler.BatchSize > 500 {
+		return errors.New("scheduler.batch_size must be between 50 and 500")
+	}
+
+	if c.Scheduler.Workers <= 0 {
+		return errors.New("scheduler.workers must be greater than zero")
 	}
 
 	if err := c.validateDB(); err != nil {
