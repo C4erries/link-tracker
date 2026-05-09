@@ -34,6 +34,7 @@ func TestSender_PrimarySuccess_NoFallback(t *testing.T) {
 	require.NoError(t, sender.SendLinkUpdate(t.Context(), sampleUpdate()))
 }
 
+// TC-5.1 Падение основного транспорта
 func TestSender_PrimaryTransportError_FallbackSuccess(t *testing.T) {
 	primary := mocks.NewLinkUpdateSender(t)
 	fb := mocks.NewLinkUpdateSender(t)
