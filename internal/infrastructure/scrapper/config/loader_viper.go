@@ -152,7 +152,7 @@ func setRateLimitDefaults(v *viper.Viper) {
 	v.SetDefault("http.rate_limit.enabled", DefaultRateLimitEnabled)
 	v.SetDefault("http.rate_limit.rps", DefaultRateLimitRPS)
 	v.SetDefault("http.rate_limit.burst", DefaultRateLimitBurst)
-	v.SetDefault("http.rate_limit.per_ip_ttl_sec", DefaultRateLimitPerIPTTLSec)
+	v.SetDefault("http.rate_limit.max_ips", DefaultRateLimitMaxIPs)
 	v.SetDefault("http.rate_limit.trust_forwarded_for", DefaultRateLimitTrustForwardedFor)
 }
 

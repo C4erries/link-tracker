@@ -39,7 +39,7 @@ func defaultRateLimit() config.RateLimitConfig {
 		Enabled:           config.DefaultRateLimitEnabled,
 		RPS:               config.DefaultRateLimitRPS,
 		Burst:             config.DefaultRateLimitBurst,
-		PerIPTTLSec:       config.DefaultRateLimitPerIPTTLSec,
+		MaxIPs:            config.DefaultRateLimitMaxIPs,
 		TrustForwardedFor: config.DefaultRateLimitTrustForwardedFor,
 	}
 }

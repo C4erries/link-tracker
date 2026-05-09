@@ -24,7 +24,7 @@ const (
 	DefaultRateLimitEnabled           = true
 	DefaultRateLimitRPS               = 50
 	DefaultRateLimitBurst             = 100
-	DefaultRateLimitPerIPTTLSec       = 600
+	DefaultRateLimitMaxIPs            = 1_000_000
 	DefaultRateLimitTrustForwardedFor = false
 )
 
@@ -41,7 +41,7 @@ type RateLimitConfig struct {
 	Enabled           bool    `mapstructure:"enabled"`
 	RPS               float64 `mapstructure:"rps"`
 	Burst             int     `mapstructure:"burst"`
-	PerIPTTLSec       int     `mapstructure:"per_ip_ttl_sec"`
+	MaxIPs            int     `mapstructure:"max_ips"`
 	TrustForwardedFor bool    `mapstructure:"trust_forwarded_for"`
 }
 
@@ -55,8 +55,8 @@ func (c *RateLimitConfig) Validate() error {
 	if c.Burst <= 0 {
 		return errors.New("http.rate_limit.burst must be greater than zero")
 	}
-	if c.PerIPTTLSec <= 0 {
-		return errors.New("http.rate_limit.per_ip_ttl_sec must be greater than zero")
+	if c.MaxIPs <= 0 {
+		return errors.New("http.rate_limit.max_ips must be greater than zero")
 	}
 	return nil
 }

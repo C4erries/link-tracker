@@ -169,10 +169,10 @@ func wrapWithRateLimit(next nethttp.Handler, cfg *config.RateLimitConfig) (netht
 		return next, nil
 	}
 
-	mw, err := ratelimit.New(context.Background(), ratelimit.Config{
+	mw, err := ratelimit.New(ratelimit.Config{
 		RPS:               cfg.RPS,
 		Burst:             cfg.Burst,
-		PerIPTTL:          time.Duration(cfg.PerIPTTLSec) * time.Second,
+		MaxIPs:            cfg.MaxIPs,
 		TrustForwardedFor: cfg.TrustForwardedFor,
 	})
 	if err != nil {

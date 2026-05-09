@@ -88,7 +88,7 @@ func (rt *retryRT) RoundTrip(req *http.Request) (*http.Response, error) {
 
 	err := retrier.Do(func() error {
 		clone := req.Clone(req.Context())
-		if req.Body != nil {
+		if req.Body != nil && req.Body != http.NoBody {
 			if req.GetBody == nil {
 				return retry.Unrecoverable(errors.New("request body present without GetBody"))
 			}
