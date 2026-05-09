@@ -19,6 +19,7 @@ var scrapperConfigKeys = []string{
 	"bot.notifications.transport",
 	"bot.notifications.timeout_sec",
 	"bot.notifications.http.base_url",
+	"bot.notifications.http.fallback.kafka_enabled",
 	"bot.notifications.grpc.target",
 	"bot.notifications.kafka.brokers",
 	"bot.notifications.kafka.event_topics",

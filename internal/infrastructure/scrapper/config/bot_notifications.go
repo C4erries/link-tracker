@@ -40,7 +40,12 @@ type BotNotificationsConfig struct {
 }
 
 type BotHTTPConfig struct {
-	BaseURL string `mapstructure:"base_url"`
+	BaseURL  string                `mapstructure:"base_url"`
+	Fallback BotHTTPFallbackConfig `mapstructure:"fallback"`
+}
+
+type BotHTTPFallbackConfig struct {
+	KafkaEnabled bool `mapstructure:"kafka_enabled"`
 }
 
 type BotGRPCConfig struct {
@@ -74,6 +79,11 @@ func (c *Config) validateBotNotifications() error {
 	case TransportHTTP:
 		if c.Bot.Notifications.HTTP.BaseURL == "" {
 			return errors.New("bot.notifications.http.base_url is required")
+		}
+		if c.Bot.Notifications.HTTP.Fallback.KafkaEnabled {
+			if err := c.Bot.Notifications.Kafka.validate(); err != nil {
+				return fmt.Errorf("bot.notifications.http.fallback.kafka_enabled requires kafka config: %w", err)
+			}
 		}
 	case TransportGRPC:
 		if c.Bot.Notifications.GRPC.Target == "" {

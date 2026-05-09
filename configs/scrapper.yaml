@@ -16,6 +16,8 @@ bot:
     timeout_sec: 3
     http:
       base_url: "http://localhost:8080"
+      fallback:
+        kafka_enabled: false
     grpc:
       target: "localhost:8090"
     kafka:

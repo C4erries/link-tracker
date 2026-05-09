@@ -64,7 +64,7 @@ func NewScrapperContainer(baseLogger *slog.Logger) (*ScrapperContainer, error) {
 		return nil, err
 	}
 
-	botSenderDeps, err := newBotSenderDependencies(&cfg, repository)
+	botSenderDeps, err := newBotSenderDependencies(baseLogger, &cfg, repository)
 	if err != nil {
 		_ = appruntime.JoinClosers(repositoryCloseFn, responseCacheCloseFn)()
 		return nil, err
