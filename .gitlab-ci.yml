@@ -39,16 +39,10 @@ integration_test:
   stage: test
   timeout: 20m
   variables:
-    GOMODCACHE: "$CI_PROJECT_DIR/.go-mod-cache"
-    GOCACHE: "$CI_PROJECT_DIR/.go-build-cache"
     DOCKER_HOST: tcp://docker:2376
     DOCKER_TLS_CERTDIR: "/certs"
     DOCKER_TLS_VERIFY: 1
     DOCKER_CERT_PATH: "$DOCKER_TLS_CERTDIR/client"
-  cache:
-    paths:
-      - .go-mod-cache/
-      - .go-build-cache/
   tags:
     - dind
   services:
