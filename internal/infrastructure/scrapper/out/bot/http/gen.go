@@ -23,16 +23,16 @@ type ApiErrorResponse struct {
 	Stacktrace       *[]string `json:"stacktrace,omitempty"`
 }
 
-// LinkUpdate defines model for LinkUpdate.
-type LinkUpdate struct {
-	Description *string  `json:"description,omitempty"`
-	Id          *int64   `json:"id,omitempty"`
-	TgChatIds   *[]int64 `json:"tgChatIds,omitempty"`
-	Url         *string  `json:"url,omitempty"`
+// SendLinkUpdateRequest defines model for SendLinkUpdateRequest.
+type SendLinkUpdateRequest struct {
+	LinkId    int64   `json:"linkId"`
+	LinkUrl   string  `json:"linkUrl"`
+	Message   string  `json:"message"`
+	TgChatIds []int64 `json:"tgChatIds"`
 }
 
 // PostUpdatesJSONRequestBody defines body for PostUpdates for application/json ContentType.
-type PostUpdatesJSONRequestBody = LinkUpdate
+type PostUpdatesJSONRequestBody = SendLinkUpdateRequest
 
 // RequestEditorFn  is the function signature for the RequestEditor callback function
 type RequestEditorFn func(ctx context.Context, req *http.Request) error

@@ -39,6 +39,8 @@ func TestLoad(t *testing.T) {
 			},
 			Scheduler: config.SchedulerConfig{
 				CheckIntervalSec: config.DefaultCheckIntervalSec,
+				BatchSize:        config.DefaultBatchSize,
+				Workers:          config.DefaultWorkers,
 			},
 			DB: config.DBConfig{
 				AccessType: config.DefaultDBAccessType,
@@ -68,6 +70,8 @@ metadata:
     base_url: https://api.stackexchange.com/2.3
 scheduler:
   check_interval_sec: 33
+  batch_size: 120
+  workers: 6
 `)
 
 		t.Setenv(config.ConfigPathEnvKey, configFilePath)
@@ -105,6 +109,8 @@ scheduler:
 			},
 			Scheduler: config.SchedulerConfig{
 				CheckIntervalSec: 33,
+				BatchSize:        120,
+				Workers:          6,
 			},
 			DB: config.DBConfig{
 				AccessType: config.DefaultDBAccessType,
@@ -123,6 +129,24 @@ scheduler:
 		_, err := config.Load()
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "scheduler.check_interval_sec must be greater than zero")
+	})
+
+	t.Run("invalid batch size returns error", func(t *testing.T) {
+		t.Setenv(config.ConfigPathEnvKey, filepath.Join(t.TempDir(), "missing.yaml"))
+		t.Setenv("APP_SCRAPPER_SCHEDULER_BATCH_SIZE", "49")
+
+		_, err := config.Load()
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "scheduler.batch_size must be between 50 and 500")
+	})
+
+	t.Run("invalid workers returns error", func(t *testing.T) {
+		t.Setenv(config.ConfigPathEnvKey, filepath.Join(t.TempDir(), "missing.yaml"))
+		t.Setenv("APP_SCRAPPER_SCHEDULER_WORKERS", "0")
+
+		_, err := config.Load()
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "scheduler.workers must be greater than zero")
 	})
 
 	t.Run("grpc transport requires grpc target", func(t *testing.T) {

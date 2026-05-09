@@ -44,18 +44,23 @@ func (s *Server) Register(registrar grpc.ServiceRegistrar) error {
 	return nil
 }
 
-func (s *Server) SendLinkUpdate(ctx context.Context, req *botv1.LinkUpdate) (*emptypb.Empty, error) {
+func (s *Server) SendLinkUpdate(ctx context.Context, req *botv1.SendLinkUpdateRequest) (*emptypb.Empty, error) {
 	if req == nil {
 		return nil, status.Error(codes.InvalidArgument, "request is required")
 	}
 
-	rawURL := strings.TrimSpace(req.GetUrl())
+	rawURL := strings.TrimSpace(req.GetLinkUrl())
 	if rawURL == "" {
-		return nil, status.Error(codes.InvalidArgument, "url is required")
+		return nil, status.Error(codes.InvalidArgument, "link_url is required")
 	}
 
 	if _, err := url.ParseRequestURI(rawURL); err != nil {
-		return nil, status.Error(codes.InvalidArgument, fmt.Sprintf("url is invalid: %v", err))
+		return nil, status.Error(codes.InvalidArgument, fmt.Sprintf("link_url is invalid: %v", err))
+	}
+
+	message := strings.TrimSpace(req.GetMessage())
+	if message == "" {
+		return nil, status.Error(codes.InvalidArgument, "message is required")
 	}
 
 	if len(req.GetTgChatIds()) == 0 {
@@ -63,14 +68,12 @@ func (s *Server) SendLinkUpdate(ctx context.Context, req *botv1.LinkUpdate) (*em
 	}
 
 	err := s.useCase.Handle(ctx, command.NotifyLinkUpdateCommand{
-		ID:          req.GetId(),
-		URL:         rawURL,
-		Description: strings.TrimSpace(req.GetDescription()),
-		ChatIDs:     toDomainChatIDs(req.GetTgChatIds()),
+		Message: message,
+		ChatIDs: toDomainChatIDs(req.GetTgChatIds()),
 	})
 	if err != nil {
 		switch {
-		case errors.Is(err, command.ErrLinkUpdateURLRequired), errors.Is(err, command.ErrLinkUpdateChatIDsRequired):
+		case errors.Is(err, command.ErrLinkUpdateMessageRequired), errors.Is(err, command.ErrLinkUpdateChatIDsRequired):
 			return nil, status.Error(codes.InvalidArgument, err.Error())
 		default:
 			return nil, status.Error(codes.Internal, err.Error())

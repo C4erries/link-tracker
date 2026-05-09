@@ -38,7 +38,7 @@ func TestNewRunner(t *testing.T) {
 	t.Run("success", func(t *testing.T) {
 		t.Parallel()
 
-		runner, err := gocronscheduler.NewRunner(newTestLogger(), testUseCase, time.Second)
+		runner, err := gocronscheduler.NewRunner(newTestLogger(), testUseCase, time.Second, 500, 4)
 		require.NoError(t, err)
 		require.NotNil(t, runner)
 	})
@@ -46,7 +46,7 @@ func TestNewRunner(t *testing.T) {
 	t.Run("logger is nil", func(t *testing.T) {
 		t.Parallel()
 
-		runner, err := gocronscheduler.NewRunner(nil, testUseCase, time.Second)
+		runner, err := gocronscheduler.NewRunner(nil, testUseCase, time.Second, 500, 4)
 		require.Error(t, err)
 		require.Nil(t, runner)
 		assert.ErrorIs(t, err, gocronscheduler.ErrLoggerNil)
@@ -55,7 +55,7 @@ func TestNewRunner(t *testing.T) {
 	t.Run("use case is nil", func(t *testing.T) {
 		t.Parallel()
 
-		runner, err := gocronscheduler.NewRunner(newTestLogger(), nil, time.Second)
+		runner, err := gocronscheduler.NewRunner(newTestLogger(), nil, time.Second, 500, 4)
 		require.Error(t, err)
 		require.Nil(t, runner)
 		assert.ErrorIs(t, err, gocronscheduler.ErrCheckLinkUpdatesUseCaseNil)
@@ -64,7 +64,7 @@ func TestNewRunner(t *testing.T) {
 	t.Run("interval is invalid", func(t *testing.T) {
 		t.Parallel()
 
-		runner, err := gocronscheduler.NewRunner(newTestLogger(), testUseCase, 0)
+		runner, err := gocronscheduler.NewRunner(newTestLogger(), testUseCase, 0, 500, 4)
 		require.Error(t, err)
 		require.Nil(t, runner)
 		assert.ErrorIs(t, err, gocronscheduler.ErrCheckLinksScheduleInterval)
@@ -73,10 +73,28 @@ func TestNewRunner(t *testing.T) {
 	t.Run("interval is too short", func(t *testing.T) {
 		t.Parallel()
 
-		runner, err := gocronscheduler.NewRunner(newTestLogger(), testUseCase, 500*time.Millisecond)
+		runner, err := gocronscheduler.NewRunner(newTestLogger(), testUseCase, 500*time.Millisecond, 500, 4)
 		require.Error(t, err)
 		require.Nil(t, runner)
 		assert.ErrorIs(t, err, gocronscheduler.ErrCheckLinksScheduleInterval)
+	})
+
+	t.Run("batch size is invalid", func(t *testing.T) {
+		t.Parallel()
+
+		runner, err := gocronscheduler.NewRunner(newTestLogger(), testUseCase, time.Second, 0, 4)
+		require.Error(t, err)
+		require.Nil(t, runner)
+		assert.ErrorIs(t, err, gocronscheduler.ErrCheckLinksBatchSizeInvalid)
+	})
+
+	t.Run("workers is invalid", func(t *testing.T) {
+		t.Parallel()
+
+		runner, err := gocronscheduler.NewRunner(newTestLogger(), testUseCase, time.Second, 500, 0)
+		require.Error(t, err)
+		require.Nil(t, runner)
+		assert.ErrorIs(t, err, gocronscheduler.ErrCheckLinksWorkersInvalid)
 	})
 }
 
@@ -84,8 +102,13 @@ func TestRunnerRun(t *testing.T) {
 	t.Parallel()
 
 	called := make(chan struct{}, 1)
+
+	var receivedCommand command.CheckLinkUpdatesCommand
+
 	testUseCase := checkLinkUpdatesUseCaseFunc(
-		func(_ context.Context, _ command.CheckLinkUpdatesCommand) (command.CheckLinkUpdatesResult, error) {
+		func(_ context.Context, cmd command.CheckLinkUpdatesCommand) (command.CheckLinkUpdatesResult, error) {
+			receivedCommand = cmd
+
 			select {
 			case called <- struct{}{}:
 			default:
@@ -98,7 +121,7 @@ func TestRunnerRun(t *testing.T) {
 		},
 	)
 
-	runner, err := gocronscheduler.NewRunner(newTestLogger(), testUseCase, time.Hour)
+	runner, err := gocronscheduler.NewRunner(newTestLogger(), testUseCase, time.Hour, 500, 6)
 	require.NoError(t, err)
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -124,6 +147,9 @@ func TestRunnerRun(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("runner did not stop on context cancellation")
 	}
+
+	assert.Equal(t, uint64(500), receivedCommand.BatchSize)
+	assert.Equal(t, 6, receivedCommand.Workers)
 }
 
 func newTestLogger() *slog.Logger {

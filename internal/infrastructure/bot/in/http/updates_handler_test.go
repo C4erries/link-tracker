@@ -27,13 +27,13 @@ func TestUpdatesHandlerServeHTTP(t *testing.T) {
 	}{
 		{
 			name:       "valid request returns 200",
-			body:       `{"id":1,"url":"https://github.com/user/repo","description":"updated","tgChatIds":[1,2]}`,
+			body:       `{"linkId":1,"linkUrl":"https://github.com/user/repo","message":"updated","tgChatIds":[1,2]}`,
 			wantStatus: http.StatusOK,
 			expectCall: true,
 		},
 		{
 			name:       "invalid request returns 400",
-			body:       `{"id":1,"description":"updated","tgChatIds":[1,2]}`,
+			body:       `{"linkId":1,"message":"updated","tgChatIds":[1,2]}`,
 			wantStatus: http.StatusBadRequest,
 			expectCall: false,
 		},
@@ -71,9 +71,7 @@ func TestUpdatesHandlerServeHTTP_UseCaseErrorReturns500(t *testing.T) {
 	useCase := httpmocks.NewNotifyLinkUpdateUseCase(t)
 	useCase.EXPECT().
 		Handle(mock.Anything, mock.MatchedBy(func(cmd command.NotifyLinkUpdateCommand) bool {
-			return cmd.ID == 1 &&
-				cmd.URL == "https://github.com/user/repo" &&
-				cmd.Description == "updated" &&
+			return cmd.Message == "updated" &&
 				len(cmd.ChatIDs) == 2
 		})).
 		Return(assert.AnError).
@@ -85,7 +83,7 @@ func TestUpdatesHandlerServeHTTP_UseCaseErrorReturns500(t *testing.T) {
 	req := httptest.NewRequest(
 		http.MethodPost,
 		"/updates",
-		bytes.NewBufferString(`{"id":1,"url":"https://github.com/user/repo","description":"updated","tgChatIds":[1,2]}`),
+		bytes.NewBufferString(`{"linkId":1,"linkUrl":"https://github.com/user/repo","message":"updated","tgChatIds":[1,2]}`),
 	)
 	req.Header.Set("Content-Type", "application/json")
 

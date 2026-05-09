@@ -270,8 +270,8 @@ func upsertTrackedLink(
 	_, err := connection.Exec(
 		ctx,
 		`
-			INSERT INTO links (url, source)
-			VALUES ($1, $2)
+			INSERT INTO links (url, source, last_observed_updated_at)
+			VALUES ($1, $2, NOW())
 			ON CONFLICT (url) DO NOTHING
 		`,
 		linkURL,

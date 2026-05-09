@@ -36,6 +36,8 @@ const (
 	repositoryPostgresImage = "postgres:18-alpine"
 	repositoryTestLinkURL   = "https://github.com/golang/go"
 	repositoryTestOtherURL  = "https://github.com/golang/tools"
+	repositoryTestThirdURL  = "https://github.com/golang/net"
+	repositoryTestFourthURL = "https://github.com/golang/mod"
 )
 
 type repositoryContract interface {
@@ -252,6 +254,75 @@ func runRepositoryContract(t *testing.T, factory repositoryFactory) {
 		err = fixture.repo.RemoveLinkTag(ctx, 501, repositoryTestLinkURL, "backend")
 		require.ErrorIs(t, err, appscrapper.ErrTagNotFound)
 	})
+
+	t.Run("find tracked links for check respects due filter order and limit", func(t *testing.T) {
+		fixture.reset(t, ctx)
+
+		err := fixture.repo.RegisterChat(ctx, 601)
+		require.NoError(t, err)
+
+		first, err := fixture.repo.AddLink(ctx, 601, repositoryTestLinkURL, nil)
+		require.NoError(t, err)
+
+		second, err := fixture.repo.AddLink(ctx, 601, repositoryTestOtherURL, nil)
+		require.NoError(t, err)
+
+		third, err := fixture.repo.AddLink(ctx, 601, repositoryTestThirdURL, nil)
+		require.NoError(t, err)
+
+		fourth, err := fixture.repo.AddLink(ctx, 601, repositoryTestFourthURL, nil)
+		require.NoError(t, err)
+
+		checkedBefore := time.Date(2026, time.January, 10, 12, 0, 0, 0, time.UTC)
+
+		err = fixture.repo.UpdateTrackedLinkCheckState(
+			ctx,
+			domain.LinkID(second.ID),
+			checkedBefore.Add(-2*time.Hour),
+			time.Time{},
+		)
+		require.NoError(t, err)
+
+		err = fixture.repo.UpdateTrackedLinkCheckState(
+			ctx,
+			domain.LinkID(third.ID),
+			checkedBefore.Add(-1*time.Hour),
+			time.Time{},
+		)
+		require.NoError(t, err)
+
+		err = fixture.repo.UpdateTrackedLinkCheckState(
+			ctx,
+			domain.LinkID(fourth.ID),
+			checkedBefore,
+			time.Time{},
+		)
+		require.NoError(t, err)
+
+		trackedLinks, err := fixture.repo.FindTrackedLinksForCheck(ctx, checkedBefore, 3)
+		require.NoError(t, err)
+		require.Len(t, trackedLinks, 3)
+		require.Equal(t, []domain.LinkID{
+			domain.LinkID(first.ID),
+			domain.LinkID(second.ID),
+			domain.LinkID(third.ID),
+		}, trackedLinkIDs(trackedLinks))
+
+		err = fixture.repo.UpdateTrackedLinkCheckState(
+			ctx,
+			domain.LinkID(first.ID),
+			checkedBefore,
+			time.Time{},
+		)
+		require.NoError(t, err)
+
+		trackedLinks, err = fixture.repo.FindTrackedLinksForCheck(ctx, checkedBefore, 10)
+		require.NoError(t, err)
+		require.Equal(t, []domain.LinkID{
+			domain.LinkID(second.ID),
+			domain.LinkID(third.ID),
+		}, trackedLinkIDs(trackedLinks))
+	})
 }
 
 func newRepositoryFixture(t *testing.T, ctx context.Context, factory repositoryFactory) *repositoryFixture {
@@ -411,4 +482,13 @@ func subscriptionChatIDs(subscriptions []domain.Subscription) []domain.ChatID {
 	}
 
 	return chatIDs
+}
+
+func trackedLinkIDs(trackedLinks []domain.TrackedLink) []domain.LinkID {
+	linkIDs := make([]domain.LinkID, 0, len(trackedLinks))
+	for _, trackedLink := range trackedLinks {
+		linkIDs = append(linkIDs, trackedLink.ID)
+	}
+
+	return linkIDs
 }

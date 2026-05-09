@@ -288,8 +288,8 @@ func (r *Repository) upsertTrackedLink(
 ) error {
 	sql, args, err := r.builder.
 		Insert("links").
-		Columns("url", "source").
-		Values(linkURL, source).
+		Columns("url", "source", "last_observed_updated_at").
+		Values(linkURL, source, sq.Expr("NOW()")).
 		Suffix("ON CONFLICT (url) DO NOTHING").
 		ToSql()
 	if err != nil {

@@ -4,10 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/ports"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
-	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/slicesx"
 )
 
 var ErrLinksQuerierNil = errors.New("links querier is nil")
@@ -57,7 +57,7 @@ func (h *ListLinksHandler) Handle(ctx context.Context, q ListLinksQuery) (ListLi
 		links = append(links, ListLinksResultItem{
 			ID:   record.ID,
 			URL:  record.URL,
-			Tags: slicesx.CloneStrings(record.Tags),
+			Tags: slices.Clone(record.Tags),
 		})
 	}
 

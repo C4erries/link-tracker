@@ -118,6 +118,80 @@ func (_c *Repository_AddLink_Call) RunAndReturn(run func(ctx context.Context, ch
 	return _c
 }
 
+// FindTrackedLinksForCheck provides a mock function for the type Repository
+func (_mock *Repository) FindTrackedLinksForCheck(ctx context.Context, checkedBefore time.Time, limit uint64) ([]domain.TrackedLink, error) {
+	ret := _mock.Called(ctx, checkedBefore, limit)
+
+	if len(ret) == 0 {
+		panic("no return value specified for FindTrackedLinksForCheck")
+	}
+
+	var r0 []domain.TrackedLink
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, time.Time, uint64) ([]domain.TrackedLink, error)); ok {
+		return returnFunc(ctx, checkedBefore, limit)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, time.Time, uint64) []domain.TrackedLink); ok {
+		r0 = returnFunc(ctx, checkedBefore, limit)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]domain.TrackedLink)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, time.Time, uint64) error); ok {
+		r1 = returnFunc(ctx, checkedBefore, limit)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// Repository_FindTrackedLinksForCheck_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'FindTrackedLinksForCheck'
+type Repository_FindTrackedLinksForCheck_Call struct {
+	*mock.Call
+}
+
+// FindTrackedLinksForCheck is a helper method to define mock.On call
+//   - ctx context.Context
+//   - checkedBefore time.Time
+//   - limit uint64
+func (_e *Repository_Expecter) FindTrackedLinksForCheck(ctx interface{}, checkedBefore interface{}, limit interface{}) *Repository_FindTrackedLinksForCheck_Call {
+	return &Repository_FindTrackedLinksForCheck_Call{Call: _e.mock.On("FindTrackedLinksForCheck", ctx, checkedBefore, limit)}
+}
+
+func (_c *Repository_FindTrackedLinksForCheck_Call) Run(run func(ctx context.Context, checkedBefore time.Time, limit uint64)) *Repository_FindTrackedLinksForCheck_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 time.Time
+		if args[1] != nil {
+			arg1 = args[1].(time.Time)
+		}
+		var arg2 uint64
+		if args[2] != nil {
+			arg2 = args[2].(uint64)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *Repository_FindTrackedLinksForCheck_Call) Return(trackedLinks []domain.TrackedLink, err error) *Repository_FindTrackedLinksForCheck_Call {
+	_c.Call.Return(trackedLinks, err)
+	return _c
+}
+
+func (_c *Repository_FindTrackedLinksForCheck_Call) RunAndReturn(run func(ctx context.Context, checkedBefore time.Time, limit uint64) ([]domain.TrackedLink, error)) *Repository_FindTrackedLinksForCheck_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // ListLinks provides a mock function for the type Repository
 func (_mock *Repository) ListLinks(ctx context.Context, chatID domain.ChatID, offset int32, limit int32) ([]ports.LinkRecord, error) {
 	ret := _mock.Called(ctx, chatID, offset, limit)

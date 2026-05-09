@@ -27,7 +27,7 @@ const (
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 type BotUpdatesServiceClient interface {
-	SendLinkUpdate(ctx context.Context, in *LinkUpdate, opts ...grpc.CallOption) (*emptypb.Empty, error)
+	SendLinkUpdate(ctx context.Context, in *SendLinkUpdateRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
 }
 
 type botUpdatesServiceClient struct {
@@ -38,7 +38,7 @@ func NewBotUpdatesServiceClient(cc grpc.ClientConnInterface) BotUpdatesServiceCl
 	return &botUpdatesServiceClient{cc}
 }
 
-func (c *botUpdatesServiceClient) SendLinkUpdate(ctx context.Context, in *LinkUpdate, opts ...grpc.CallOption) (*emptypb.Empty, error) {
+func (c *botUpdatesServiceClient) SendLinkUpdate(ctx context.Context, in *SendLinkUpdateRequest, opts ...grpc.CallOption) (*emptypb.Empty, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(emptypb.Empty)
 	err := c.cc.Invoke(ctx, BotUpdatesService_SendLinkUpdate_FullMethodName, in, out, cOpts...)
@@ -52,7 +52,7 @@ func (c *botUpdatesServiceClient) SendLinkUpdate(ctx context.Context, in *LinkUp
 // All implementations must embed UnimplementedBotUpdatesServiceServer
 // for forward compatibility.
 type BotUpdatesServiceServer interface {
-	SendLinkUpdate(context.Context, *LinkUpdate) (*emptypb.Empty, error)
+	SendLinkUpdate(context.Context, *SendLinkUpdateRequest) (*emptypb.Empty, error)
 	mustEmbedUnimplementedBotUpdatesServiceServer()
 }
 
@@ -63,7 +63,7 @@ type BotUpdatesServiceServer interface {
 // pointer dereference when methods are called.
 type UnimplementedBotUpdatesServiceServer struct{}
 
-func (UnimplementedBotUpdatesServiceServer) SendLinkUpdate(context.Context, *LinkUpdate) (*emptypb.Empty, error) {
+func (UnimplementedBotUpdatesServiceServer) SendLinkUpdate(context.Context, *SendLinkUpdateRequest) (*emptypb.Empty, error) {
 	return nil, status.Error(codes.Unimplemented, "method SendLinkUpdate not implemented")
 }
 func (UnimplementedBotUpdatesServiceServer) mustEmbedUnimplementedBotUpdatesServiceServer() {}
@@ -88,7 +88,7 @@ func RegisterBotUpdatesServiceServer(s grpc.ServiceRegistrar, srv BotUpdatesServ
 }
 
 func _BotUpdatesService_SendLinkUpdate_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(LinkUpdate)
+	in := new(SendLinkUpdateRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
@@ -100,7 +100,7 @@ func _BotUpdatesService_SendLinkUpdate_Handler(srv interface{}, ctx context.Cont
 		FullMethod: BotUpdatesService_SendLinkUpdate_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(BotUpdatesServiceServer).SendLinkUpdate(ctx, req.(*LinkUpdate))
+		return srv.(BotUpdatesServiceServer).SendLinkUpdate(ctx, req.(*SendLinkUpdateRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }

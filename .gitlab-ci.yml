@@ -28,30 +28,43 @@ test:
   image: ${GOLANG_IMAGE}
   script:
     - apk add --no-cache gcc musl-dev
-    - go test -race -coverprofile=coverage.out ./...
+    - go test -race -coverprofile=coverage.out $(go list ./... | grep -v '/test$')
     - go tool cover -func=coverage.out
   coverage: '/total:\s+\(statements\)\s+(\d+.\d+)%/'
   rules:
     - when: always
 
 integration_test:
+  image: golang:1.25-alpine
   stage: test
-  image: docker
+  timeout: 20m
   variables:
+    GOMODCACHE: "$CI_PROJECT_DIR/.go-mod-cache"
+    GOCACHE: "$CI_PROJECT_DIR/.go-build-cache"
     DOCKER_HOST: tcp://docker:2376
     DOCKER_TLS_CERTDIR: "/certs"
     DOCKER_TLS_VERIFY: 1
     DOCKER_CERT_PATH: "$DOCKER_TLS_CERTDIR/client"
+  cache:
+    paths:
+      - .go-mod-cache/
+      - .go-build-cache/
   tags:
     - dind
   services:
     - name: docker:dind
       alias: docker
   before_script:
-    - apk add --no-cache go
-    - echo "$CI_JOB_TOKEN" | docker login gitlab.education.tbank.ru:443 -u gitlab-ci-token --password-stdin
+    - apk add --no-cache gcc musl-dev docker-cli
+    - until [ -f "$DOCKER_CERT_PATH/ca.pem" ]; do echo "Waiting for dind certs..."; sleep 1; done
+    - until docker info > /dev/null 2>&1; do echo "Waiting for docker..."; sleep 2; done
+    - until wget -q --spider https://proxy.golang.org 2>/dev/null; do echo "Waiting for network..."; sleep 2; done
+    - go mod download
+    - for i in 1 2 3 4 5; do echo "$CI_JOB_TOKEN" | docker login gitlab.education.tbank.ru:443 -u gitlab-ci-token --password-stdin && break || echo "Login attempt $i failed..." && sleep 5; done
   script:
-    - go test -tags=integration -count=1 ./internal/integration/testcontainers/...
+    - go test -race -tags=integration -count=1 ./internal/integration/testcontainers/...
+  rules:
+    - when: always
 
 build:
   stage: build

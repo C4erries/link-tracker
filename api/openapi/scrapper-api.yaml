@@ -160,7 +160,7 @@ paths:
                 $ref: '#/components/schemas/ApiErrorResponse'
   /links/tags:
     get:
-      summary: List tracked link tags
+      summary: Получить теги отслеживаемой ссылки
       parameters:
         - name: Tg-Chat-Id
           in: header
@@ -176,25 +176,25 @@ paths:
             format: uri
       responses:
         '200':
-          description: Link tags returned
+          description: Теги ссылки успешно получены
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ListLinkTagsResponse'
         '400':
-          description: Invalid request parameters
+          description: Некорректные параметры запроса
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiErrorResponse'
         '404':
-          description: Chat or link not found
+          description: Чат или ссылка не найдены
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiErrorResponse'
     post:
-      summary: Add tag to tracked link
+      summary: Добавить тег к отслеживаемой ссылке
       parameters:
         - name: Tg-Chat-Id
           in: header
@@ -210,27 +210,27 @@ paths:
         required: true
       responses:
         '200':
-          description: Tag added
+          description: Тег успешно добавлен
         '400':
-          description: Invalid request parameters
+          description: Некорректные параметры запроса
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiErrorResponse'
         '404':
-          description: Chat or link not found
+          description: Чат или ссылка не найдены
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiErrorResponse'
         '409':
-          description: Tag already exists
+          description: Тег уже существует
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiErrorResponse'
     delete:
-      summary: Remove tag from tracked link
+      summary: Удалить тег у отслеживаемой ссылки
       parameters:
         - name: Tg-Chat-Id
           in: header
@@ -246,15 +246,15 @@ paths:
         required: true
       responses:
         '200':
-          description: Tag removed
+          description: Тег успешно удалён
         '400':
-          description: Invalid request parameters
+          description: Некорректные параметры запроса
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiErrorResponse'
         '404':
-          description: Chat, link, or tag not found
+          description: Чат, ссылка или тег не найдены
           content:
             application/json:
               schema:

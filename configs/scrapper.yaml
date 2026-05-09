@@ -18,6 +18,8 @@ metadata:
     base_url: ""
 scheduler:
   check_interval_sec: 60
+  batch_size: 500
+  workers: 4
 db:
   access_type: "memory"
   postgres:

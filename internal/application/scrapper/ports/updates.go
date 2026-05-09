@@ -13,17 +13,22 @@ var (
 	ErrLinkUpdateSenderNil    = errors.New("link update sender is nil")
 	ErrLinkResourceNotFound   = errors.New("link resource not found")
 	ErrLinkUnsupportedSource  = errors.New("link source is unsupported")
+	ErrLinkChangeObserverNil  = errors.New("link change observer is nil")
 )
 
 type LinkUpdate struct {
-	ID          int64
-	URL         string
-	Description string
-	ChatIDs     []domain.ChatID
+	ID      int64
+	LinkURL string
+	Message string
+	ChatIDs []domain.ChatID
 }
 
 type LinkMetadataFetcher interface {
 	FetchLastUpdatedAt(ctx context.Context, link domain.TrackedLink) (time.Time, error)
+}
+
+type LinkChangeObserver interface {
+	ObserveChanges(ctx context.Context, link *domain.TrackedLink) (domain.LinkObservation, error)
 }
 
 type LinkUpdateSender interface {

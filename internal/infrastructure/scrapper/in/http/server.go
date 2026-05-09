@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 
 	appscrapper "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper"
@@ -14,7 +15,6 @@ import (
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/query"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/transporterrors"
-	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/slicesx"
 )
 
 type RegisterChatUseCase interface {
@@ -154,7 +154,7 @@ func (h *Server) GetLinks(w http.ResponseWriter, r *http.Request, params GetLink
 	for _, link := range result.Links {
 		id := link.ID
 		url := link.URL
-		tags := slicesx.CloneStrings(link.Tags)
+		tags := cloneOptionalStrings(link.Tags)
 
 		links = append(links, LinkResponse{
 			Id:   &id,
@@ -202,7 +202,7 @@ func (h *Server) PostLinks(w http.ResponseWriter, r *http.Request, params PostLi
 
 	id := result.ID
 	url := result.URL
-	tags := slicesx.CloneStrings(result.Tags)
+	tags := cloneOptionalStrings(result.Tags)
 	writeJSON(w, http.StatusOK, LinkResponse{
 		Id:   &id,
 		Url:  &url,
@@ -234,7 +234,7 @@ func (h *Server) DeleteLinks(w http.ResponseWriter, r *http.Request, params Dele
 
 	id := result.ID
 	url := result.URL
-	tags := slicesx.CloneStrings(result.Tags)
+	tags := cloneOptionalStrings(result.Tags)
 	writeJSON(w, http.StatusOK, LinkResponse{
 		Id:   &id,
 		Url:  &url,
@@ -252,7 +252,7 @@ func (h *Server) GetLinksTags(w http.ResponseWriter, r *http.Request, params Get
 		return
 	}
 
-	tags := slicesx.CloneStrings(result.Tags)
+	tags := cloneOptionalStrings(result.Tags)
 	size := safeInt32Size(len(tags))
 
 	writeJSON(w, http.StatusOK, ListLinkTagsResponse{
@@ -375,7 +375,7 @@ func slicePtr(values []string) *[]string {
 		return nil
 	}
 
-	out := slicesx.CloneStrings(values)
+	out := cloneOptionalStrings(values)
 
 	return &out
 }
@@ -385,7 +385,15 @@ func sliceValue(values *[]string) []string {
 		return nil
 	}
 
-	return slicesx.CloneStrings(*values)
+	return cloneOptionalStrings(*values)
+}
+
+func cloneOptionalStrings(values []string) []string {
+	if len(values) == 0 {
+		return nil
+	}
+
+	return slices.Clone(values)
 }
 
 func strValue(v *string) string {

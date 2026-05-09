@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
@@ -31,6 +32,7 @@ const (
 )
 
 var buildImagesOnce sync.Once
+var buildImagesErr error
 var networkSeq atomic.Uint64
 
 type stack struct {
@@ -58,7 +60,7 @@ func TestBotUpdatesContractInContainers(t *testing.T) {
 			http.MethodPost,
 			s.botBaseURL+"/updates",
 			map[string]string{"Content-Type": "application/json"},
-			`{"id":1,"url":"https://github.com/user/repo","description":"updated","tgChatIds":[1,2]}`,
+			`{"linkId":1,"linkUrl":"https://github.com/user/repo","message":"updated","tgChatIds":[1,2]}`,
 		)
 		require.Equal(t, http.StatusOK, status)
 	})
@@ -70,7 +72,7 @@ func TestBotUpdatesContractInContainers(t *testing.T) {
 			http.MethodPost,
 			s.botBaseURL+"/updates",
 			map[string]string{"Content-Type": "application/json"},
-			`{"id":1,"description":"updated","tgChatIds":[1,2]}`,
+			`{"linkId":1,"message":"updated","tgChatIds":[1,2]}`,
 		)
 		require.NotEqual(t, http.StatusOK, status)
 	})
@@ -237,8 +239,9 @@ func newStack(t *testing.T, ctx context.Context) *stack {
 	t.Helper()
 
 	buildImagesOnce.Do(func() {
-		buildImagesForIntegrationTests(t)
+		buildImagesErr = buildImagesForIntegrationTests()
 	})
+	require.NoError(t, buildImagesErr)
 
 	networkName := fmt.Sprintf("link-tracker-it-%d-%d", time.Now().UnixNano(), networkSeq.Add(1))
 
@@ -363,19 +366,64 @@ func (s *stack) close(t *testing.T, ctx context.Context) {
 	}
 }
 
-func buildImagesForIntegrationTests(t *testing.T) {
-	t.Helper()
-
+func buildImagesForIntegrationTests() error {
 	rootDir, err := filepath.Abs(filepath.Join("..", "..", ".."))
-	require.NoError(t, err)
+	if err != nil {
+		return fmt.Errorf("resolve project root: %w", err)
+	}
 
-	buildImage(t, rootDir, "bot", botImageName)
-	buildImage(t, rootDir, "scrapper", scrapperImageName)
+	integrationDir := filepath.Join(rootDir, ".integration")
+	binDir := filepath.Join(integrationDir, "bin")
+	defer os.RemoveAll(integrationDir)
+
+	if err := os.MkdirAll(binDir, 0o755); err != nil {
+		return fmt.Errorf("create integration binary directory: %w", err)
+	}
+
+	if err := buildIntegrationBinary(rootDir, "bot", filepath.Join(binDir, "bot")); err != nil {
+		return err
+	}
+
+	if err := buildIntegrationBinary(rootDir, "scrapper", filepath.Join(binDir, "scrapper")); err != nil {
+		return err
+	}
+
+	if err := buildImage(rootDir, "bot-prebuilt", botImageName); err != nil {
+		return err
+	}
+
+	if err := buildImage(rootDir, "scrapper-prebuilt", scrapperImageName); err != nil {
+		return err
+	}
+
+	return nil
 }
 
-func buildImage(t *testing.T, rootDir string, target string, image string) {
-	t.Helper()
+func buildIntegrationBinary(rootDir string, name string, outputPath string) error {
+	cmd := exec.Command(
+		"go",
+		"build",
+		"-trimpath",
+		"-ldflags=-s -w",
+		"-o", outputPath,
+		"./cmd/"+name,
+	)
+	cmd.Dir = rootDir
+	cmd.Env = append(os.Environ(),
+		"CGO_ENABLED=0",
+		"GOOS=linux",
+		"GOARCH=amd64",
+	)
 
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("build integration binary %q failed: %w\n%s", name, err, string(output))
+	}
+
+	return nil
+}
+
+func buildImage(rootDir string, target string, image string) error {
 	cmd := exec.Command(
 		"docker",
 		"build",
@@ -387,7 +435,11 @@ func buildImage(t *testing.T, rootDir string, target string, image string) {
 	cmd.Dir = rootDir
 
 	output, err := cmd.CombinedOutput()
-	require.NoError(t, err, "docker build failed: %s", string(output))
+	if err != nil {
+		return fmt.Errorf("docker build target %q as %q failed: %w\n%s", target, image, err, string(output))
+	}
+
+	return nil
 }
 
 func doRequest(

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sort"
 	"sync"
 	"time"
 
@@ -12,43 +13,50 @@ import (
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
 )
 
-const defaultLinkUpdateDescription = "link updated"
-
 const defaultLinkCheckWorkers = 4
 
-const trackedLinksPageSize int32 = 100
-
 type CheckLinkUpdatesCommand struct {
-	Now time.Time
+	Now       time.Time
+	BatchSize uint64
+	Workers   int
+}
+
+type FailedLink struct {
+	ID     domain.LinkID
+	URL    string
+	Reason string
 }
 
 type CheckLinkUpdatesResult struct {
 	CheckedLinks int
 	SentUpdates  int
+	FailedLinks  []FailedLink
 }
 
 type CheckLinkUpdatesHandler struct {
-	repository      ports.Repository
-	metadataFetcher ports.LinkMetadataFetcher
-	updateSender    ports.LinkUpdateSender
+	repository     ports.Repository
+	changeObserver ports.LinkChangeObserver
+	updateSender   ports.LinkUpdateSender
 }
 
 type linkProcessResult struct {
-	sent bool
-	err  error
+	sentUpdates int
+	linkID      domain.LinkID
+	linkURL     string
+	err         error
 }
 
 func NewCheckLinkUpdatesHandler(
 	repository ports.Repository,
-	metadataFetcher ports.LinkMetadataFetcher,
+	changeObserver ports.LinkChangeObserver,
 	updateSender ports.LinkUpdateSender,
 ) (*CheckLinkUpdatesHandler, error) {
 	if repository == nil {
 		return nil, scrapper.ErrRepositoryNil
 	}
 
-	if metadataFetcher == nil {
-		return nil, ports.ErrLinkMetadataFetcherNil
+	if changeObserver == nil {
+		return nil, ports.ErrLinkChangeObserverNil
 	}
 
 	if updateSender == nil {
@@ -56,66 +64,64 @@ func NewCheckLinkUpdatesHandler(
 	}
 
 	return &CheckLinkUpdatesHandler{
-		repository:      repository,
-		metadataFetcher: metadataFetcher,
-		updateSender:    updateSender,
+		repository:     repository,
+		changeObserver: changeObserver,
+		updateSender:   updateSender,
 	}, nil
 }
 
 func (h *CheckLinkUpdatesHandler) Handle(ctx context.Context, cmd CheckLinkUpdatesCommand) (CheckLinkUpdatesResult, error) {
-	now := cmd.Now.UTC()
-	if now.IsZero() {
-		now = time.Now().UTC()
+	startedAt := cmd.Now.UTC()
+	if startedAt.IsZero() {
+		startedAt = time.Now().UTC()
 	}
 
-	var (
-		result    CheckLinkUpdatesResult
-		joinedErr error
-		offset    int32
-	)
+	totalResult := CheckLinkUpdatesResult{}
+
+	var joinedErr error
 
 	for {
-		links, err := h.repository.ListTrackedLinks(ctx, offset, trackedLinksPageSize)
-		if err != nil {
-			return CheckLinkUpdatesResult{}, fmt.Errorf("list tracked links: %w", err)
+		select {
+		case <-ctx.Done():
+			return totalResult, errors.Join(joinedErr, ctx.Err())
+		default:
+			links, err := h.repository.FindTrackedLinksForCheck(ctx, startedAt, cmd.BatchSize)
+			if err != nil {
+				return totalResult, errors.Join(joinedErr, err)
+			}
+
+			if len(links) == 0 {
+				return totalResult, joinedErr
+			}
+
+			result, err := h.processBatch(ctx, links, startedAt, cmd.Workers)
+
+			totalResult.CheckedLinks += result.CheckedLinks
+			totalResult.SentUpdates += result.SentUpdates
+			totalResult.FailedLinks = append(totalResult.FailedLinks, result.FailedLinks...)
+
+			joinedErr = errors.Join(joinedErr, err)
 		}
-
-		if len(links) == 0 {
-			break
-		}
-
-		pageSent, pageErr := h.processPage(ctx, now, links)
-		result.CheckedLinks += len(links)
-		result.SentUpdates += pageSent
-
-		if pageErr != nil {
-			joinedErr = errors.Join(joinedErr, pageErr)
-		}
-
-		//nolint:gosec // bounded by trackedLinksPageSize.
-		if int32(len(links)) < trackedLinksPageSize {
-			break
-		}
-
-		//nolint:gosec // bounded by trackedLinksPageSize.
-		offset += int32(len(links))
 	}
-
-	return result, joinedErr
 }
 
-func (h *CheckLinkUpdatesHandler) processPage(
+func (h *CheckLinkUpdatesHandler) processBatch(
 	ctx context.Context,
-	now time.Time,
 	links []domain.TrackedLink,
-) (int, error) {
-	workers := linkCheckWorkerCount(len(links))
+	now time.Time,
+	workersLimit int,
+) (CheckLinkUpdatesResult, error) {
+	result := CheckLinkUpdatesResult{}
+
+	var joinedErr error
+
+	workers := linkCheckWorkerCount(len(links), workersLimit)
 	if workers == 0 {
-		return 0, nil
+		return result, joinedErr
 	}
 
-	jobs := make(chan domain.TrackedLink)
-	results := make(chan linkProcessResult, len(links))
+	jobs := make(chan *domain.TrackedLink)
+	processResults := make(chan linkProcessResult, len(links))
 
 	var wg sync.WaitGroup
 
@@ -126,101 +132,112 @@ func (h *CheckLinkUpdatesHandler) processPage(
 			defer wg.Done()
 
 			for link := range jobs {
-				sent, processErr := h.processLink(ctx, now, &link)
-				results <- linkProcessResult{
-					sent: sent,
-					err:  processErr,
+				sentUpdates, processErr := h.processLink(ctx, now, link)
+				processResults <- linkProcessResult{
+					sentUpdates: sentUpdates,
+					linkID:      link.ID,
+					linkURL:     link.URL,
+					err:         processErr,
 				}
 			}
 		}()
 	}
 
+loop:
 	for i := range links {
-		jobs <- links[i]
+		select {
+		case <-ctx.Done():
+			joinedErr = errors.Join(joinedErr, ctx.Err())
+			break loop
+		case jobs <- &links[i]:
+		}
 	}
 
 	close(jobs)
 	wg.Wait()
-	close(results)
+	close(processResults)
 
-	var (
-		sentUpdates int
-		joinedErr   error
-	)
-
-	for processResult := range results {
-		if processResult.sent {
-			sentUpdates++
-		}
+	for processResult := range processResults {
+		result.SentUpdates += processResult.sentUpdates
 
 		if processResult.err != nil {
 			joinedErr = errors.Join(joinedErr, processResult.err)
+			result.FailedLinks = append(result.FailedLinks, FailedLink{
+				ID:     processResult.linkID,
+				URL:    processResult.linkURL,
+				Reason: processResult.err.Error(),
+			})
+		} else {
+			result.CheckedLinks++
 		}
 	}
 
-	return sentUpdates, joinedErr
+	sort.Slice(result.FailedLinks, func(i, j int) bool {
+		if result.FailedLinks[i].ID == result.FailedLinks[j].ID {
+			return result.FailedLinks[i].URL < result.FailedLinks[j].URL
+		}
+
+		return result.FailedLinks[i].ID < result.FailedLinks[j].ID
+	})
+
+	return result, joinedErr
 }
 
 func (h *CheckLinkUpdatesHandler) processLink(
 	ctx context.Context,
 	now time.Time,
 	link *domain.TrackedLink,
-) (bool, error) {
-	lastUpdatedAt, err := h.metadataFetcher.FetchLastUpdatedAt(ctx, *link)
+) (int, error) {
+	linkObservation, err := h.changeObserver.ObserveChanges(ctx, link)
 	if err != nil {
 		updateErr := h.repository.UpdateTrackedLinkCheckState(ctx, link.ID, now, link.LastObservedUpdatedAt)
 		if updateErr != nil {
-			return false, errors.Join(
+			return 0, errors.Join(
 				fmt.Errorf("fetch metadata for link_id=%d url=%q: %w", link.ID, link.URL, err),
 				fmt.Errorf("update check state for link_id=%d url=%q: %w", link.ID, link.URL, updateErr),
 			)
 		}
 
-		return false, fmt.Errorf("fetch metadata for link_id=%d url=%q: %w", link.ID, link.URL, err)
+		return 0, fmt.Errorf("fetch metadata for link_id=%d url=%q: %w", link.ID, link.URL, err)
 	}
 
 	newObservedUpdatedAt := link.LastObservedUpdatedAt
-	if newObservedUpdatedAt.IsZero() || lastUpdatedAt.After(newObservedUpdatedAt) {
-		newObservedUpdatedAt = lastUpdatedAt.UTC()
+	if newObservedUpdatedAt.IsZero() || linkObservation.ObservedAt.After(newObservedUpdatedAt) {
+		newObservedUpdatedAt = linkObservation.ObservedAt.UTC()
 	}
 
-	if !hasRealUpdate(link.LastObservedUpdatedAt, lastUpdatedAt) {
-		return false, h.updateCheckState(ctx, link, now, newObservedUpdatedAt)
+	if !hasRealUpdate(linkObservation) {
+		return 0, h.updateCheckState(ctx, link, now, newObservedUpdatedAt)
 	}
 
 	subscriptions, err := h.repository.ListSubscriptionsByLinkID(ctx, link.ID)
 	if err != nil {
-		return false, fmt.Errorf("list subscriptions for link_id=%d url=%q: %w", link.ID, link.URL, err)
+		return 0, fmt.Errorf("list subscriptions for link_id=%d url=%q: %w", link.ID, link.URL, err)
 	}
 
 	chatIDs := uniqueChatIDs(subscriptions)
 	if len(chatIDs) == 0 {
-		return false, h.updateCheckState(ctx, link, now, newObservedUpdatedAt)
+		return 0, h.updateCheckState(ctx, link, now, newObservedUpdatedAt)
 	}
 
-	err = h.updateSender.SendLinkUpdate(ctx, ports.LinkUpdate{
-		ID:          int64(link.ID),
-		URL:         link.URL,
-		Description: defaultLinkUpdateDescription,
-		ChatIDs:     chatIDs,
-	})
+	sentUpdates, err := h.sendLinkUpdates(ctx, link, linkObservation.Changes, chatIDs)
 	if err != nil {
 		updateErr := h.updateCheckState(ctx, link, now, link.LastObservedUpdatedAt)
 		if updateErr != nil {
-			return false, errors.Join(
+			return sentUpdates, errors.Join(
 				fmt.Errorf("send link update for link_id=%d url=%q: %w", link.ID, link.URL, err),
 				updateErr,
 			)
 		}
 
-		return false, fmt.Errorf("send link update for link_id=%d url=%q: %w", link.ID, link.URL, err)
+		return sentUpdates, fmt.Errorf("send link update for link_id=%d url=%q: %w", link.ID, link.URL, err)
 	}
 
 	if updateErr := h.updateCheckState(ctx, link, now, newObservedUpdatedAt); updateErr != nil {
-		return false, updateErr
+		return sentUpdates, updateErr
 	}
 
-	return true, nil
+	return sentUpdates, nil
 }
 
 func (h *CheckLinkUpdatesHandler) updateCheckState(
@@ -236,20 +253,49 @@ func (h *CheckLinkUpdatesHandler) updateCheckState(
 	return nil
 }
 
-func linkCheckWorkerCount(linksCount int) int {
+func linkCheckWorkerCount(linksCount, configuredWorkers int) int {
 	if linksCount <= 0 {
 		return 0
 	}
 
-	if linksCount < defaultLinkCheckWorkers {
+	if configuredWorkers <= 0 {
+		configuredWorkers = defaultLinkCheckWorkers
+	}
+
+	if linksCount < configuredWorkers {
 		return linksCount
 	}
 
-	return defaultLinkCheckWorkers
+	return configuredWorkers
 }
 
-func hasRealUpdate(lastObservedUpdatedAt, currentUpdatedAt time.Time) bool {
-	return !lastObservedUpdatedAt.IsZero() && currentUpdatedAt.After(lastObservedUpdatedAt)
+func hasRealUpdate(linkObservation domain.LinkObservation) bool {
+	return len(linkObservation.Changes) > 0
+}
+
+func (h *CheckLinkUpdatesHandler) sendLinkUpdates(
+	ctx context.Context,
+	link *domain.TrackedLink,
+	changes []domain.LinkChange,
+	chatIDs []domain.ChatID,
+) (int, error) {
+	sentUpdates := 0
+
+	for i := range changes {
+		message := formatLinkUpdateMessage(link, &changes[i])
+		if err := h.updateSender.SendLinkUpdate(ctx, ports.LinkUpdate{
+			ID:      int64(link.ID),
+			LinkURL: link.URL,
+			Message: message,
+			ChatIDs: chatIDs,
+		}); err != nil {
+			return sentUpdates, fmt.Errorf("send link update: %w", err)
+		}
+
+		sentUpdates++
+	}
+
+	return sentUpdates, nil
 }
 
 func uniqueChatIDs(subscriptions []domain.Subscription) []domain.ChatID {

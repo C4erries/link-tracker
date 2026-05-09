@@ -38,18 +38,18 @@ func TestSenderSendLinkUpdate(t *testing.T) {
 	require.NoError(t, err)
 
 	err = sender.SendLinkUpdate(context.Background(), ports.LinkUpdate{
-		ID:          10,
-		URL:         "https://github.com/user/repo",
-		Description: "updated",
-		ChatIDs:     []domain.ChatID{1, 2},
+		ID:      10,
+		LinkURL: "https://github.com/user/repo",
+		Message: "updated",
+		ChatIDs: []domain.ChatID{1, 2},
 	})
 	require.NoError(t, err)
 
 	assert.Equal(t, http.MethodPost, gotMethod)
 	assert.Equal(t, "/updates", gotPath)
-	assert.InEpsilon(t, float64(10), gotBody["id"], 0.0001)
-	assert.Equal(t, "https://github.com/user/repo", gotBody["url"])
-	assert.Equal(t, "updated", gotBody["description"])
+	assert.InDelta(t, float64(10), gotBody["linkId"], 0)
+	assert.Equal(t, "https://github.com/user/repo", gotBody["linkUrl"])
+	assert.Equal(t, "updated", gotBody["message"])
 	assert.ElementsMatch(t, []any{float64(1), float64(2)}, gotBody["tgChatIds"])
 }
 
@@ -67,7 +67,8 @@ func TestSenderSendLinkUpdateStatusError(t *testing.T) {
 
 	err = sender.SendLinkUpdate(context.Background(), ports.LinkUpdate{
 		ID:      10,
-		URL:     "https://github.com/user/repo",
+		LinkURL: "https://github.com/user/repo",
+		Message: "updated",
 		ChatIDs: []domain.ChatID{1},
 	})
 	require.Error(t, err)

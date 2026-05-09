@@ -4,10 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
-	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/slicesx"
 )
 
 var ErrLinkTagsQuerierNil = errors.New("link tags querier is nil")
@@ -45,5 +45,5 @@ func (h *ListLinkTagsHandler) Handle(ctx context.Context, query ListLinkTagsQuer
 		return ListLinkTagsResult{}, fmt.Errorf("list link tags: %w", err)
 	}
 
-	return ListLinkTagsResult{Tags: slicesx.CloneStrings(tags)}, nil
+	return ListLinkTagsResult{Tags: slices.Clone(tags)}, nil
 }

@@ -40,6 +40,11 @@ type scrapperRepository interface {
 	query.LinkTagsQuerier
 }
 
+type scrapperMetadataFetcher interface {
+	appports.LinkMetadataFetcher
+	appports.LinkChangeObserver
+}
+
 type ScrapperContainer struct {
 	HTTPServer *nethttp.Server
 	GRPCServer *grpc.Server
@@ -134,6 +139,9 @@ func NewScrapperContainer(baseLogger *slog.Logger) (*ScrapperContainer, error) {
 		baseLogger.With(slog.String("component", "scheduler_runner")),
 		checkLinkUpdatesUseCase,
 		time.Duration(cfg.Scheduler.CheckIntervalSec)*time.Second,
+		//nolint:gosec // scheduler.batch_size is validated in config before container construction.
+		uint64(cfg.Scheduler.BatchSize),
+		cfg.Scheduler.Workers,
 	)
 	if err != nil {
 		closeAll(repositoryCloseFn, botSenderDeps.closeFn)
@@ -181,7 +189,7 @@ type botSenderDependencies struct {
 	closeFn func()
 }
 
-func newMetadataFetcher(cfg *config.Config) (appports.LinkMetadataFetcher, error) {
+func newMetadataFetcher(cfg *config.Config) (scrapperMetadataFetcher, error) {
 	fetcher, err := metadatahttp.NewFetcher(metadatahttp.Config{
 		GitHubBaseURL:        cfg.Metadata.GitHub.BaseURL,
 		GitHubToken:          cfg.Metadata.GitHub.Token,
@@ -254,66 +262,92 @@ func newScrapperIncomingTransport(
 ) (scrapperIncomingTransport, error) {
 	switch cfg.Bot.Transport {
 	case config.TransportHTTP:
-		handler, err := httpin.NewHandler(
-			baseLogger.With(slog.String("component", "http_handler")),
-			useCases.registerChat,
-			useCases.unregisterChat,
-			useCases.addLink,
-			useCases.removeLink,
-			useCases.listLinks,
-			useCases.addLinkTag,
-			useCases.removeLinkTag,
-			useCases.listLinkTags,
-		)
-		if err != nil {
-			return scrapperIncomingTransport{}, fmt.Errorf("create http handler: %w", err)
-		}
-
-		mux := nethttp.NewServeMux()
-		if err = handler.Register(mux); err != nil {
-			return scrapperIncomingTransport{}, fmt.Errorf("register http handler: %w", err)
-		}
-
-		if err = httpin.RegisterHealthRoute(mux); err != nil {
-			return scrapperIncomingTransport{}, fmt.Errorf("register health route: %w", err)
-		}
-
-		return scrapperIncomingTransport{
-			httpServer: &nethttp.Server{
-				Addr:              cfg.HTTP.Addr,
-				Handler:           mux,
-				ReadHeaderTimeout: httpReadHeaderTimeout,
-			},
-		}, nil
+		return newScrapperHTTPTransport(baseLogger, cfg, useCases)
 	case config.TransportGRPC:
-		grpcHandler, err := grpcin.NewServer(
-			baseLogger.With(slog.String("component", "grpc_handler")),
-			useCases.registerChat,
-			useCases.unregisterChat,
-			useCases.addLink,
-			useCases.removeLink,
-			useCases.listLinks,
-		)
-		if err != nil {
-			return scrapperIncomingTransport{}, fmt.Errorf("create grpc handler: %w", err)
-		}
-
-		grpcServer := grpc.NewServer()
-		healthServer := health.NewServer()
-		healthServer.SetServingStatus("", grpcHealth.HealthCheckResponse_SERVING)
-		grpcHealth.RegisterHealthServer(grpcServer, healthServer)
-
-		if err = grpcHandler.Register(grpcServer); err != nil {
-			return scrapperIncomingTransport{}, fmt.Errorf("register grpc handler: %w", err)
-		}
-
-		return scrapperIncomingTransport{
-			grpcServer: grpcServer,
-			grpcAddr:   cfg.GRPC.Addr,
-		}, nil
+		return newScrapperGRPCTransport(baseLogger, cfg, useCases)
 	default:
 		return scrapperIncomingTransport{}, fmt.Errorf("unsupported bot transport: %s", cfg.Bot.Transport)
 	}
+}
+
+func newScrapperHTTPTransport(
+	baseLogger *slog.Logger,
+	cfg *config.Config,
+	useCases scrapperUseCases,
+) (scrapperIncomingTransport, error) {
+	handler, err := httpin.NewHandler(
+		baseLogger.With(slog.String("component", "http_handler")),
+		useCases.registerChat,
+		useCases.unregisterChat,
+		useCases.addLink,
+		useCases.removeLink,
+		useCases.listLinks,
+		useCases.addLinkTag,
+		useCases.removeLinkTag,
+		useCases.listLinkTags,
+	)
+	if err != nil {
+		return scrapperIncomingTransport{}, fmt.Errorf("create http handler: %w", err)
+	}
+
+	mux := nethttp.NewServeMux()
+	if err = handler.Register(mux); err != nil {
+		return scrapperIncomingTransport{}, fmt.Errorf("register http handler: %w", err)
+	}
+
+	if err = httpin.RegisterHealthRoute(mux); err != nil {
+		return scrapperIncomingTransport{}, fmt.Errorf("register health route: %w", err)
+	}
+
+	return scrapperIncomingTransport{
+		httpServer: &nethttp.Server{
+			Addr:              cfg.HTTP.Addr,
+			Handler:           mux,
+			ReadHeaderTimeout: httpReadHeaderTimeout,
+		},
+	}, nil
+}
+
+func newScrapperGRPCTransport(
+	baseLogger *slog.Logger,
+	cfg *config.Config,
+	useCases scrapperUseCases,
+) (scrapperIncomingTransport, error) {
+	grpcHandler, err := grpcin.NewServer(
+		baseLogger.With(slog.String("component", "grpc_handler")),
+		useCases.registerChat,
+		useCases.unregisterChat,
+		useCases.addLink,
+		useCases.removeLink,
+		useCases.listLinks,
+	)
+	if err != nil {
+		return scrapperIncomingTransport{}, fmt.Errorf("create grpc handler: %w", err)
+	}
+
+	grpcServer := grpc.NewServer()
+	healthServer := health.NewServer()
+	healthServer.SetServingStatus("", grpcHealth.HealthCheckResponse_SERVING)
+	grpcHealth.RegisterHealthServer(grpcServer, healthServer)
+
+	if err = grpcHandler.Register(grpcServer); err != nil {
+		return scrapperIncomingTransport{}, fmt.Errorf("register grpc handler: %w", err)
+	}
+
+	healthMux := nethttp.NewServeMux()
+	if err = httpin.RegisterHealthRoute(healthMux); err != nil {
+		return scrapperIncomingTransport{}, fmt.Errorf("register health route: %w", err)
+	}
+
+	return scrapperIncomingTransport{
+		httpServer: &nethttp.Server{
+			Addr:              cfg.HTTP.Addr,
+			Handler:           healthMux,
+			ReadHeaderTimeout: httpReadHeaderTimeout,
+		},
+		grpcServer: grpcServer,
+		grpcAddr:   cfg.GRPC.Addr,
+	}, nil
 }
 
 func newBotSenderDependencies(cfg *config.Config) (botSenderDependencies, error) {

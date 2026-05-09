@@ -21,10 +21,10 @@ type NotifyLinkUpdateUseCase interface {
 }
 
 type LinkUpdateRequest struct {
-	ID          int64   `json:"id"`
-	URL         string  `json:"url"`
-	Description string  `json:"description"`
-	TgChatIDs   []int64 `json:"tgChatIds"`
+	LinkID    int64   `json:"linkId"`
+	LinkURL   string  `json:"linkUrl"`
+	Message   string  `json:"message"`
+	TgChatIDs []int64 `json:"tgChatIds"`
 }
 
 type APIErrorResponse struct {
@@ -84,10 +84,8 @@ func (h *UpdatesHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	cmd := command.NotifyLinkUpdateCommand{
-		ID:          req.ID,
-		URL:         strings.TrimSpace(req.URL),
-		Description: strings.TrimSpace(req.Description),
-		ChatIDs:     toDomainChatIDs(req.TgChatIDs),
+		Message: strings.TrimSpace(req.Message),
+		ChatIDs: toDomainChatIDs(req.TgChatIDs),
 	}
 
 	if err := h.useCase.Handle(r.Context(), cmd); err != nil {
@@ -101,13 +99,17 @@ func (h *UpdatesHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func validateLinkUpdateRequest(req LinkUpdateRequest) error {
-	rawURL := strings.TrimSpace(req.URL)
+	rawURL := strings.TrimSpace(req.LinkURL)
 	if rawURL == "" {
-		return errors.New("url is required")
+		return errors.New("linkUrl is required")
 	}
 
 	if _, err := url.ParseRequestURI(rawURL); err != nil {
-		return fmt.Errorf("url is invalid: %w", err)
+		return fmt.Errorf("linkUrl is invalid: %w", err)
+	}
+
+	if strings.TrimSpace(req.Message) == "" {
+		return errors.New("message is required")
 	}
 
 	if len(req.TgChatIDs) == 0 {

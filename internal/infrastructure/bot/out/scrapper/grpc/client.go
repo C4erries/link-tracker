@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -18,7 +19,6 @@ import (
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/bot/query"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/transporterrors"
-	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/slicesx"
 )
 
 const defaultCallTimeout = 5 * time.Second
@@ -140,7 +140,7 @@ func (g *Gateway) AddLink(
 	_, err := g.client.AddLink(callCtx, &scrapperv1.AddLinkRequest{
 		ChatId: int64(chatID),
 		Link:   strings.TrimSpace(pendingURL),
-		Tags:   slicesx.CloneStrings(tags),
+		Tags:   slices.Clone(tags),
 	})
 	if err == nil {
 		return nil
@@ -222,7 +222,7 @@ func (g *Gateway) ListTrackedLinks(ctx context.Context, chatID domain.ChatID, ta
 		item := query.TrackedLinkListItem{
 			ID:   link.GetId(),
 			URL:  link.GetUrl(),
-			Tags: slicesx.CloneStrings(link.GetTags()),
+			Tags: slices.Clone(link.GetTags()),
 		}
 
 		if normalizedTag != "" && !hasTag(item.Tags, normalizedTag) {

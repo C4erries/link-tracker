@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"strings"
 
 	"google.golang.org/grpc"
@@ -17,7 +18,6 @@ import (
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/query"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/transporterrors"
-	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/slicesx"
 )
 
 type RegisterChatUseCase interface {
@@ -140,7 +140,7 @@ func (s *Server) ListLinks(ctx context.Context, req *scrapperv1.ListLinksRequest
 		links = append(links, &scrapperv1.LinkResponse{
 			Id:   link.ID,
 			Url:  link.URL,
-			Tags: slicesx.CloneStrings(link.Tags),
+			Tags: slices.Clone(link.Tags),
 		})
 	}
 
@@ -163,7 +163,7 @@ func (s *Server) AddLink(ctx context.Context, req *scrapperv1.AddLinkRequest) (*
 	result, err := s.addLink.Handle(ctx, command.AddLinkCommand{
 		ChatID: domain.ChatID(req.GetChatId()),
 		URL:    link,
-		Tags:   slicesx.CloneStrings(req.GetTags()),
+		Tags:   slices.Clone(req.GetTags()),
 	})
 	if err != nil {
 		s.logger.Error(
@@ -179,7 +179,7 @@ func (s *Server) AddLink(ctx context.Context, req *scrapperv1.AddLinkRequest) (*
 	return &scrapperv1.LinkResponse{
 		Id:   result.ID,
 		Url:  result.URL,
-		Tags: slicesx.CloneStrings(result.Tags),
+		Tags: slices.Clone(result.Tags),
 	}, nil
 }
 
@@ -204,7 +204,7 @@ func (s *Server) RemoveLink(ctx context.Context, req *scrapperv1.RemoveLinkReque
 	return &scrapperv1.LinkResponse{
 		Id:   result.ID,
 		Url:  result.URL,
-		Tags: slicesx.CloneStrings(result.Tags),
+		Tags: slices.Clone(result.Tags),
 	}, nil
 }
 

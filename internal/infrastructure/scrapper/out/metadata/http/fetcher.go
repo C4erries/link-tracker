@@ -4,12 +4,16 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	stdhtml "html"
 	"io"
 	nethttp "net/http"
 	"net/url"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
+
+	xhtml "golang.org/x/net/html"
 
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/ports"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
@@ -85,14 +89,9 @@ func NewFetcherWithHTTPClient(cfg Config, httpClient HTTPClient) (*Fetcher, erro
 }
 
 func (f *Fetcher) FetchLastUpdatedAt(ctx context.Context, link domain.TrackedLink) (time.Time, error) {
-	source := link.Source
-	if source == domain.LinkSourceUnknown {
-		var ok bool
-
-		source, ok = detectLinkSource(link.URL)
-		if !ok {
-			return time.Time{}, fmt.Errorf("%w: url=%q", ports.ErrLinkUnsupportedSource, link.URL)
-		}
+	source, err := resolveLinkSource(&link)
+	if err != nil {
+		return time.Time{}, err
 	}
 
 	switch source {
@@ -107,6 +106,28 @@ func (f *Fetcher) FetchLastUpdatedAt(ctx context.Context, link domain.TrackedLin
 	}
 }
 
+func (f *Fetcher) ObserveChanges(ctx context.Context, link *domain.TrackedLink) (domain.LinkObservation, error) {
+	if link == nil {
+		return domain.LinkObservation{}, fmt.Errorf("%w: tracked link is nil", ErrInvalidResponse)
+	}
+
+	source, err := resolveLinkSource(link)
+	if err != nil {
+		return domain.LinkObservation{}, err
+	}
+
+	switch source {
+	case domain.LinkSourceGithubRepo:
+		return mapObservationError(f.observeGitHubRepoChanges(ctx, link))
+	case domain.LinkSourceStackOverflowQuestion:
+		return mapObservationError(f.observeStackOverflowQuestionChanges(ctx, link))
+	case domain.LinkSourceUnknown:
+		return domain.LinkObservation{}, fmt.Errorf("%w: source=%q", ports.ErrLinkUnsupportedSource, source)
+	default:
+		return domain.LinkObservation{}, fmt.Errorf("%w: source=%q", ports.ErrLinkUnsupportedSource, source)
+	}
+}
+
 func mapFetchError(updatedAt time.Time, err error) (time.Time, error) {
 	if err == nil {
 		return updatedAt, nil
@@ -117,6 +138,36 @@ func mapFetchError(updatedAt time.Time, err error) (time.Time, error) {
 	}
 
 	return time.Time{}, err
+}
+
+func mapObservationError(observation domain.LinkObservation, err error) (domain.LinkObservation, error) {
+	if err == nil {
+		return observation, nil
+	}
+
+	if errors.Is(err, ErrUnsupportedSource) {
+		return domain.LinkObservation{}, fmt.Errorf("%w: %w", ports.ErrLinkUnsupportedSource, err)
+	}
+
+	return domain.LinkObservation{}, err
+}
+
+func resolveLinkSource(link *domain.TrackedLink) (domain.LinkSource, error) {
+	if link == nil {
+		return "", fmt.Errorf("%w: tracked link is nil", ErrInvalidResponse)
+	}
+
+	source := link.Source
+	if source != domain.LinkSourceUnknown {
+		return source, nil
+	}
+
+	detectedSource, ok := detectLinkSource(link.URL)
+	if !ok {
+		return "", fmt.Errorf("%w: url=%q", ports.ErrLinkUnsupportedSource, link.URL)
+	}
+
+	return detectedSource, nil
 }
 
 func normalizeBaseURL(rawURL, fallback string, baseErr error) (string, error) {
@@ -187,4 +238,65 @@ func pathSegments(path string) []string {
 	}
 
 	return segments
+}
+
+func makeObservation(lastObserved time.Time, changes []domain.LinkChange) domain.LinkObservation {
+	observedAt := lastObserved.UTC()
+	if len(changes) == 0 {
+		return domain.LinkObservation{ObservedAt: observedAt}
+	}
+
+	sort.Slice(changes, func(i, j int) bool {
+		if changes[i].CreatedAt.Equal(changes[j].CreatedAt) {
+			return changes[i].URL < changes[j].URL
+		}
+
+		return changes[i].CreatedAt.Before(changes[j].CreatedAt)
+	})
+
+	observedAt = changes[len(changes)-1].CreatedAt.UTC()
+
+	return domain.LinkObservation{
+		ObservedAt: observedAt,
+		Changes:    changes,
+	}
+}
+
+func normalizePlainText(raw string) string {
+	return strings.Join(strings.Fields(strings.TrimSpace(raw)), " ")
+}
+
+func normalizeHTMLPreview(raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return ""
+	}
+
+	tokenizer := xhtml.NewTokenizer(strings.NewReader(trimmed))
+
+	var builder strings.Builder
+
+	for {
+		switch tokenizer.Next() {
+		case xhtml.ErrorToken:
+			return normalizePlainText(stdhtml.UnescapeString(builder.String()))
+		case xhtml.TextToken:
+			text := strings.TrimSpace(string(tokenizer.Text()))
+			if text == "" {
+				continue
+			}
+
+			if builder.Len() > 0 {
+				builder.WriteByte(' ')
+			}
+
+			builder.WriteString(text)
+		case xhtml.StartTagToken,
+			xhtml.EndTagToken,
+			xhtml.SelfClosingTagToken,
+			xhtml.CommentToken,
+			xhtml.DoctypeToken:
+			continue
+		}
+	}
 }

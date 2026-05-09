@@ -1,5 +1,9 @@
 .git
 .gitignore
+.go
+.go-mod-cache
+.go-build-cache
+.cache
 .vscode
 .idea
 .env

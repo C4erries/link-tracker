@@ -2,6 +2,7 @@ package memory
 
 import (
 	"context"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -9,7 +10,6 @@ import (
 	appscrapper "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/ports"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
-	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/slicesx"
 )
 
 type Repository struct {
@@ -92,7 +92,7 @@ func (r *Repository) AddLink(
 	subscription := domain.Subscription{
 		ChatID: chatID,
 		LinkID: linkID,
-		Tags:   slicesx.CloneStrings(tags),
+		Tags:   slices.Clone(tags),
 	}
 
 	subscriptions[linkID] = subscription
@@ -189,6 +189,56 @@ func (r *Repository) ListTrackedLinks(_ context.Context, offset, limit int32) ([
 	return paginateSlice(links, offset, limit), nil
 }
 
+func (r *Repository) FindTrackedLinksForCheck(
+	_ context.Context,
+	checkedBefore time.Time,
+	limit uint64,
+) ([]domain.TrackedLink, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+
+	if limit == 0 {
+		return []domain.TrackedLink{}, nil
+	}
+
+	links := make([]domain.TrackedLink, 0, len(r.linksByID))
+	for _, link := range r.linksByID {
+		if link.LastCheckedAt.IsZero() || link.LastCheckedAt.Before(checkedBefore) {
+			links = append(links, link)
+		}
+	}
+
+	sort.Slice(links, func(i, j int) bool {
+		leftZero := links[i].LastCheckedAt.IsZero()
+		rightZero := links[j].LastCheckedAt.IsZero()
+
+		switch {
+		case leftZero != rightZero:
+			return leftZero
+		case !leftZero && !rightZero && !links[i].LastCheckedAt.Equal(links[j].LastCheckedAt):
+			return links[i].LastCheckedAt.Before(links[j].LastCheckedAt)
+		case links[i].ID != links[j].ID:
+			return links[i].ID < links[j].ID
+		default:
+			return links[i].URL < links[j].URL
+		}
+	})
+
+	result := make([]domain.TrackedLink, 0, len(links))
+
+	var count uint64
+	for _, link := range links {
+		if count == limit {
+			break
+		}
+
+		result = append(result, link)
+		count++
+	}
+
+	return result, nil
+}
+
 func (r *Repository) AddLinkTag(_ context.Context, chatID domain.ChatID, linkURL, tag string) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -252,7 +302,7 @@ func (r *Repository) ListLinkTags(
 		return nil, err
 	}
 
-	tags := slicesx.CloneStrings(subscription.Tags)
+	tags := slices.Clone(subscription.Tags)
 	sort.Strings(tags)
 
 	return paginateSlice(tags, offset, limit), nil
@@ -388,6 +438,6 @@ func cloneSubscription(subscription domain.Subscription) domain.Subscription {
 	return domain.Subscription{
 		ChatID: subscription.ChatID,
 		LinkID: subscription.LinkID,
-		Tags:   slicesx.CloneStrings(subscription.Tags),
+		Tags:   slices.Clone(subscription.Tags),
 	}
 }

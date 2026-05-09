@@ -3,12 +3,12 @@ package command
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/ports"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
-	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/slicesx"
 )
 
 type RemoveLinkCommand struct {
@@ -43,6 +43,6 @@ func (h *RemoveLinkHandler) Handle(ctx context.Context, cmd RemoveLinkCommand) (
 	return RemoveLinkResult{
 		ID:   record.ID,
 		URL:  record.URL,
-		Tags: slicesx.CloneStrings(record.Tags),
+		Tags: slices.Clone(record.Tags),
 	}, nil
 }
