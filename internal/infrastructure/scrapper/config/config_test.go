@@ -209,6 +209,20 @@ scheduler:
 		assert.Contains(t, err.Error(), "scheduler.batch_size must be between 50 and 500")
 	})
 
+	t.Run("invalid client side cache ttl returns error", func(t *testing.T) {
+		t.Setenv(config.ConfigPathEnvKey, filepath.Join(t.TempDir(), "missing.yaml"))
+		t.Setenv("APP_SCRAPPER_BOT_NOTIFICATIONS_KAFKA_BROKERS", "localhost:9092")
+		t.Setenv("APP_SCRAPPER_CACHE_ENABLED", "true")
+		t.Setenv("APP_SCRAPPER_CACHE_VALKEY_ADDRS", "localhost:6379")
+		t.Setenv("APP_SCRAPPER_CACHE_VALKEY_TTL_SEC", "60")
+		t.Setenv("APP_SCRAPPER_CACHE_VALKEY_CLIENT_SIDE_ENABLED", "true")
+		t.Setenv("APP_SCRAPPER_CACHE_VALKEY_CLIENT_SIDE_TTL_SEC", "0")
+
+		_, err := config.Load()
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "cache.valkey.client_side.ttl_sec must be greater than zero")
+	})
+
 	t.Run("invalid workers returns error", func(t *testing.T) {
 		t.Setenv(config.ConfigPathEnvKey, filepath.Join(t.TempDir(), "missing.yaml"))
 		t.Setenv("APP_SCRAPPER_BOT_NOTIFICATIONS_KAFKA_BROKERS", "localhost:9092")

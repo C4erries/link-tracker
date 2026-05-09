@@ -50,5 +50,17 @@ db:
     port: 5432
     database: "scrapper"
     user: "postgres"
-    password: "postgres"
+    password: ""
     ssl_mode: "disable"
+cache:
+  enabled: false
+  valkey:
+    addrs:
+      - "127.0.0.1:7000"
+      - "127.0.0.1:7001"
+      - "127.0.0.1:7002"
+    password: ""
+    ttl_sec: 60
+    client_side:
+      enabled: false
+      ttl_sec: 5

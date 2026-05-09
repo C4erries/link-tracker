@@ -27,10 +27,11 @@ func newScrapperIncomingTransport(
 	baseLogger *slog.Logger,
 	cfg *config.Config,
 	useCases scrapperUseCases,
+	responseCache httpin.ResponseCache,
 ) (scrapperIncomingTransport, error) {
 	switch cfg.API.Transport {
 	case config.TransportHTTP:
-		return newScrapperHTTPTransport(baseLogger, cfg, useCases)
+		return newScrapperHTTPTransport(baseLogger, cfg, useCases, responseCache)
 	case config.TransportGRPC:
 		return newScrapperGRPCTransport(baseLogger, cfg, useCases)
 	default:
@@ -42,6 +43,7 @@ func newScrapperHTTPTransport(
 	baseLogger *slog.Logger,
 	cfg *config.Config,
 	useCases scrapperUseCases,
+	responseCache httpin.ResponseCache,
 ) (scrapperIncomingTransport, error) {
 	handler, err := httpin.NewHandler(
 		baseLogger.With(slog.String("component", "http_handler")),
@@ -53,6 +55,7 @@ func newScrapperHTTPTransport(
 		useCases.addLinkTag,
 		useCases.removeLinkTag,
 		useCases.listLinkTags,
+		responseCache,
 	)
 	if err != nil {
 		return scrapperIncomingTransport{}, fmt.Errorf("create http handler: %w", err)

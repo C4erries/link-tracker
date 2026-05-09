@@ -50,6 +50,12 @@ var scrapperConfigKeys = []string{
 	"db.postgres.user",
 	"db.postgres.password",
 	"db.postgres.ssl_mode",
+	"cache.enabled",
+	"cache.valkey.addrs",
+	"cache.valkey.password",
+	"cache.valkey.ttl_sec",
+	"cache.valkey.client_side.enabled",
+	"cache.valkey.client_side.ttl_sec",
 }
 
 func loadWithViper() (Config, error) {
@@ -102,6 +108,8 @@ func setScrapperDefaults(v *viper.Viper) {
 	v.SetDefault("db.access_type", DefaultDBAccessType)
 	v.SetDefault("db.postgres.port", DefaultPostgresPort)
 	v.SetDefault("db.postgres.ssl_mode", DefaultPostgresSSLMode)
+	v.SetDefault("cache.enabled", DefaultCacheEnabled)
+	v.SetDefault("cache.valkey.client_side.enabled", DefaultClientSideCacheEnabled)
 }
 
 func setScrapperEnvBindings(v *viper.Viper) {

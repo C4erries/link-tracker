@@ -125,3 +125,21 @@ packages:
     interfaces:
       Repository: {}
       Publisher: {}
+
+  gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/scrapper/in/http:
+    config:
+      dir: internal/infrastructure/scrapper/in/http/mocks
+      pkgname: mocks
+      structname: "{{.InterfaceName}}"
+      filename: "{{.InterfaceName | snakecase}}.go"
+    interfaces:
+      ResponseCache: {}
+
+  gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/scrapper/in/http/middleware:
+    config:
+      dir: internal/infrastructure/scrapper/in/http/middleware/mocks
+      pkgname: mocks
+      structname: "{{.InterfaceName}}"
+      filename: "{{.InterfaceName | snakecase}}.go"
+    interfaces:
+      ResponseCache: {}
