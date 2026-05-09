@@ -104,6 +104,20 @@ APP_SCRAPPER_METADATA_STACKOVERFLOW_BASE_URL=
 APP_SCRAPPER_CONFIG_PATH=configs/scrapper.yaml
 ```
 
+## Reliability
+
+В исходящих HTTP-клиентах (Bot↔Scrapper, Scrapper→GitHub/StackOverflow, Schema Registry) включена цепочка `circuit_breaker(retry(timeout))`:
+
+- **Timeout** — per-attempt через `context.WithTimeout`, чтобы каждая попытка имела свой бюджет.
+- **Retry** — `avast/retry-go`, повторяет на сетевых ошибках и `retryable_statuses` (по умолчанию 429, 502, 503, 504); прерывается на `gobreaker.ErrOpenState`.
+- **Circuit Breaker** — `sony/gobreaker/v2`, по одному инстансу на каждую цель; тригерится по failure rate в скользящем окне.
+- **Rate limiting** (входящие HTTP-серверы) — per-IP `golang.org/x/time/rate` middleware вокруг `mux`, при превышении возвращает `429` + `Retry-After`.
+- **Fallback** на Kafka для `Scrapper → Bot`: при сетевой ошибке/5xx/CB-open сообщение публикуется в `link.updates` (включается через `bot.notifications.http.fallback.kafka_enabled` или env `APP_SCRAPPER_BOT_NOTIFICATIONS_HTTP_FALLBACK_KAFKA_ENABLED=true`).
+
+Параметры конфигурируются YAML-блоком `reliability` (см. `configs/bot.yaml`, `configs/scrapper.yaml`) и `http.rate_limit` для серверов. Переопределяются env-переменными по тем же путям (`APP_BOT_*`, `APP_SCRAPPER_*`).
+
+Telegram (`tgbotapi`) использует приватный `http.Client` и в обвязку не входит.
+
 ## Запуск приложения
 
 Рекомендуемый порядок запуска:
