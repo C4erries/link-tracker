@@ -35,8 +35,8 @@ test:
     - when: always
 
 integration_test:
-  image: docker
   stage: test
+  image: docker
   variables:
     DOCKER_HOST: tcp://docker:2376
     DOCKER_TLS_CERTDIR: "/certs"
@@ -48,6 +48,7 @@ integration_test:
     - name: docker:dind
       alias: docker
   before_script:
+    - apk add --no-cache go
     - echo "$CI_JOB_TOKEN" | docker login gitlab.education.tbank.ru:443 -u gitlab-ci-token --password-stdin
   script:
     - go test -tags=integration -count=1 ./internal/integration/testcontainers/...

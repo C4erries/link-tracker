@@ -56,7 +56,7 @@ func (h *HealthChecker) Check(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("get /health: %w", err)
 	}
-	defer response.Body.Close()
+	defer func() { _ = response.Body.Close() }()
 
 	if response.StatusCode != nethttp.StatusOK {
 		return fmt.Errorf("%w: status=%d", ErrHealthUnexpectedStatus, response.StatusCode)

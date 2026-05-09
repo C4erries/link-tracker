@@ -2,6 +2,7 @@ package command
 
 import (
 	"context"
+	"fmt"
 
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/bot/ports"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
@@ -27,6 +28,9 @@ func NewUntrackHandler(scrapperGateway ports.ScrapperGateway) (*UntrackHandler, 
 }
 
 func (h *UntrackHandler) Handle(ctx context.Context, cmd UntrackCommand) error {
-	err := h.scrapperGateway.RemoveLink(ctx, cmd.ChatID, cmd.URL)
-	return err
+	if err := h.scrapperGateway.RemoveLink(ctx, cmd.ChatID, cmd.URL); err != nil {
+		return fmt.Errorf("remove link: %w", err)
+	}
+
+	return nil
 }

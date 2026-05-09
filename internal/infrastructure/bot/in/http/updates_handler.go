@@ -107,7 +107,7 @@ func validateLinkUpdateRequest(req LinkUpdateRequest) error {
 	}
 
 	if _, err := url.ParseRequestURI(rawURL); err != nil {
-		return fmt.Errorf("url is invalid: %v", err)
+		return fmt.Errorf("url is invalid: %w", err)
 	}
 
 	if len(req.TgChatIDs) == 0 {

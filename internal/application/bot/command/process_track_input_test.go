@@ -24,15 +24,15 @@ func TestNewProcessTrackInputHandler(t *testing.T) {
 
 	_, err := command.NewProcessTrackInputHandler(nil, provideURL, provideTags)
 	require.Error(t, err)
-	assert.ErrorIs(t, err, command.ErrProcessTrackInputRepositoryNil)
+	require.ErrorIs(t, err, command.ErrProcessTrackInputRepositoryNil)
 
 	_, err = command.NewProcessTrackInputHandler(repository, nil, provideTags)
 	require.Error(t, err)
-	assert.ErrorIs(t, err, command.ErrProcessTrackInputProvideURLNil)
+	require.ErrorIs(t, err, command.ErrProcessTrackInputProvideURLNil)
 
 	_, err = command.NewProcessTrackInputHandler(repository, provideURL, nil)
 	require.Error(t, err)
-	assert.ErrorIs(t, err, command.ErrProcessTrackInputProvideTagsNil)
+	require.ErrorIs(t, err, command.ErrProcessTrackInputProvideTagsNil)
 }
 
 func TestProcessTrackInputHandlerHandle(t *testing.T) {

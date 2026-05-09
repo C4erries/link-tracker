@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/ports"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
 	metadatahttp "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/scrapper/out/metadata/http"
 )
@@ -31,5 +32,5 @@ func TestFetcherFetchLastUpdatedAtUnsupportedSource(t *testing.T) {
 		Source: domain.LinkSourceUnknown,
 	})
 	require.Error(t, err)
-	assert.ErrorIs(t, err, metadatahttp.ErrUnsupportedSource)
+	assert.ErrorIs(t, err, ports.ErrLinkUnsupportedSource)
 }

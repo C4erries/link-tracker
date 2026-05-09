@@ -23,15 +23,15 @@ func TestCancelTrackHandlerCtor(t *testing.T) {
 	t.Parallel()
 
 	repo := portsmocks.NewTrackRepository(t)
-	tx := appmocks.NewTx(t)
+	transactor := appmocks.NewTransactor(t)
 
-	_, err := botcommand.NewCancelTrackHandler(tx, nil)
+	_, err := botcommand.NewCancelTrackHandler(transactor, nil)
 	require.Error(t, err)
-	assert.ErrorIs(t, err, ports.ErrTrackRepositoryNil)
+	require.ErrorIs(t, err, ports.ErrTrackRepositoryNil)
 
 	_, err = botcommand.NewCancelTrackHandler(nil, repo)
 	require.Error(t, err)
-	assert.ErrorIs(t, err, app.ErrTxNil)
+	require.ErrorIs(t, err, app.ErrTransactorNil)
 }
 
 func TestCancelTrackHandlerHandle(t *testing.T) {
@@ -51,13 +51,13 @@ func TestCancelTrackHandlerHandle(t *testing.T) {
 			t.Parallel()
 
 			repo := portsmocks.NewTrackRepository(t)
-			tx := appmocks.NewTx(t)
-			h, err := botcommand.NewCancelTrackHandler(tx, repo)
+			transactor := appmocks.NewTransactor(t)
+			h, err := botcommand.NewCancelTrackHandler(transactor, repo)
 			require.NoError(t, err)
 
 			cmd := botcommand.CancelTrackCommand{ChatID: domain.ChatID(1)}
 
-			tx.EXPECT().WithTx(mock.Anything, mock.Anything).RunAndReturn(
+			transactor.EXPECT().WithTx(mock.Anything, mock.Anything).RunAndReturn(
 				func(ctx context.Context, fn func(context.Context) error) error {
 					return fn(ctx)
 				},
@@ -80,7 +80,7 @@ func TestCancelTrackHandlerHandle(t *testing.T) {
 					mutateErr := mutate(&session)
 					require.NoError(t, mutateErr)
 					assert.Equal(t, domain.TrackStateIdle, session.State)
-					assert.Equal(t, "", session.PendingURL)
+					assert.Empty(t, session.PendingURL)
 					assert.Nil(t, session.PendingTags)
 
 					return nil

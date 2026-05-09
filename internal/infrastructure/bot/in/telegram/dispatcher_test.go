@@ -136,7 +136,7 @@ func TestNewDispatcher(t *testing.T) {
 			dispatcher, err := telegram.NewDispatcher(tt.logger, registry)
 			if tt.wantErr != nil {
 				require.Error(t, err)
-				assert.ErrorIs(t, err, tt.wantErr)
+				require.ErrorIs(t, err, tt.wantErr)
 				assert.Nil(t, dispatcher)
 
 				return
@@ -213,7 +213,7 @@ func TestDispatcherDispatch(t *testing.T) {
 			got, err := dispatcher.Dispatch(context.Background(), tt.input)
 			if tt.wantErr != nil {
 				require.Error(t, err)
-				assert.ErrorIs(t, err, tt.wantErr)
+				require.ErrorIs(t, err, tt.wantErr)
 
 				return
 			}

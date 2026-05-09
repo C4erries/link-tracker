@@ -10,7 +10,7 @@ packages:
       structname: "{{.InterfaceName}}"
       filename: "{{.InterfaceName | snakecase}}.go"
     interfaces:
-      Tx: {}
+      Transactor: {}
 
   gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/bot/ports:
     config:
@@ -49,8 +49,18 @@ packages:
       filename: "{{.InterfaceName | snakecase}}.go"
     interfaces:
       Repository: {}
+      LinkTagsRepository: {}
       LinkMetadataFetcher: {}
       LinkUpdateSender: {}
+
+  gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/query:
+    config:
+      dir: internal/application/scrapper/query/mocks
+      pkgname: mocks
+      structname: "{{.InterfaceName}}"
+      filename: "{{.InterfaceName | snakecase}}.go"
+    interfaces:
+      LinkTagsQuerier: {}
 
   gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/bot/in/telegram:
     config:

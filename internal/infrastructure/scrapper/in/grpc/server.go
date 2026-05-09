@@ -37,7 +37,7 @@ type RemoveLinkUseCase interface {
 }
 
 type ListLinksQuery interface {
-	Handle(ctx context.Context, chatID domain.ChatID) (query.ListLinksResult, error)
+	Handle(ctx context.Context, q query.ListLinksQuery) (query.ListLinksResult, error)
 }
 
 type Server struct {
@@ -128,7 +128,9 @@ func (s *Server) ListLinks(ctx context.Context, req *scrapperv1.ListLinksRequest
 		return nil, newStatusError(codes.InvalidArgument, transporterrors.CodeBadRequest, "request is required")
 	}
 
-	result, err := s.listLinks.Handle(ctx, domain.ChatID(req.GetChatId()))
+	result, err := s.listLinks.Handle(ctx, query.ListLinksQuery{
+		ChatID: domain.ChatID(req.GetChatId()),
+	})
 	if err != nil {
 		return nil, mapUseCaseError(err)
 	}
@@ -216,6 +218,8 @@ func mapUseCaseError(err error) error {
 		return newStatusError(codes.NotFound, transporterrors.ScrapperCodeChatNotFound, err.Error())
 	case errors.Is(err, appscrapper.ErrLinkNotFound):
 		return newStatusError(codes.NotFound, transporterrors.ScrapperCodeLinkNotFound, err.Error())
+	case errors.Is(err, appscrapper.ErrLinkUnsupportedSource):
+		return newStatusError(codes.InvalidArgument, transporterrors.ScrapperCodeLinkUnsupported, err.Error())
 	default:
 		return newStatusError(codes.Internal, transporterrors.CodeInternal, err.Error())
 	}

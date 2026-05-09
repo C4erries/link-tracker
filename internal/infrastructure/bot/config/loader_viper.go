@@ -20,6 +20,8 @@ var botConfigKeys = []string{
 	"scrapper.timeout_sec",
 	"scrapper.http.base_url",
 	"scrapper.grpc.target",
+	"storage.session.ttl",
+	"storage.session.max_size",
 }
 
 func loadWithViper() (Config, error) {
@@ -49,6 +51,8 @@ func setBotDefaults(v *viper.Viper) {
 	v.SetDefault("scrapper.timeout_sec", DefaultScrapperTimeoutSec)
 	v.SetDefault("scrapper.http.base_url", DefaultScrapperBaseURL)
 	v.SetDefault("scrapper.grpc.target", DefaultScrapperGRPCTarget)
+	v.SetDefault("storage.session.ttl", DefaultSessionTTL)
+	v.SetDefault("storage.session.max_size", DefaultSessionMaxSize)
 }
 
 func setBotEnvBindings(v *viper.Viper) {

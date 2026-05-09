@@ -3,6 +3,7 @@ package command
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper"
@@ -55,7 +56,11 @@ func (h *AddLinkHandler) Handle(ctx context.Context, cmd AddLinkCommand) (AddLin
 			return AddLinkResult{}, scrapper.ErrLinkNotFound
 		}
 
-		return AddLinkResult{}, err
+		if errors.Is(err, ports.ErrLinkUnsupportedSource) {
+			return AddLinkResult{}, scrapper.ErrLinkUnsupportedSource
+		}
+
+		return AddLinkResult{}, fmt.Errorf("fetch link metadata: %w", err)
 	}
 
 	record, err := h.repository.AddLink(
@@ -65,7 +70,7 @@ func (h *AddLinkHandler) Handle(ctx context.Context, cmd AddLinkCommand) (AddLin
 		slicesx.CloneStrings(cmd.Tags),
 	)
 	if err != nil {
-		return AddLinkResult{}, err
+		return AddLinkResult{}, fmt.Errorf("add link: %w", err)
 	}
 
 	return AddLinkResult{

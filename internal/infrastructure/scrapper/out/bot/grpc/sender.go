@@ -61,7 +61,11 @@ func (s *Sender) Close() error {
 		return nil
 	}
 
-	return s.conn.Close()
+	if err := s.conn.Close(); err != nil {
+		return fmt.Errorf("close bot grpc conn: %w", err)
+	}
+
+	return nil
 }
 
 func (s *Sender) SendLinkUpdate(ctx context.Context, update ports.LinkUpdate) error {
@@ -101,7 +105,7 @@ func withTimeout(ctx context.Context, timeout time.Duration) (context.Context, c
 func wrapGRPCError(op string, err error) error {
 	st, ok := status.FromError(err)
 	if !ok {
-		return fmt.Errorf("%w: op=%s err=%v", ErrUnexpectedGRPCError, op, err)
+		return fmt.Errorf("%w: op=%s err=%w", ErrUnexpectedGRPCError, op, err)
 	}
 
 	return fmt.Errorf("%w: op=%s code=%s description=%s", ErrUnexpectedGRPCError, op, st.Code(), strings.TrimSpace(st.Message()))

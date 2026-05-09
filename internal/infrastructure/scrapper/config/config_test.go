@@ -40,6 +40,13 @@ func TestLoad(t *testing.T) {
 			Scheduler: config.SchedulerConfig{
 				CheckIntervalSec: config.DefaultCheckIntervalSec,
 			},
+			DB: config.DBConfig{
+				AccessType: config.DefaultDBAccessType,
+				Postgres: config.PostgresConfig{
+					Port:    config.DefaultPostgresPort,
+					SSLMode: config.DefaultPostgresSSLMode,
+				},
+			},
 		}, got)
 	})
 
@@ -99,6 +106,13 @@ scheduler:
 			Scheduler: config.SchedulerConfig{
 				CheckIntervalSec: 33,
 			},
+			DB: config.DBConfig{
+				AccessType: config.DefaultDBAccessType,
+				Postgres: config.PostgresConfig{
+					Port:    config.DefaultPostgresPort,
+					SSLMode: config.DefaultPostgresSSLMode,
+				},
+			},
 		}, got)
 	})
 
@@ -119,6 +133,15 @@ scheduler:
 		_, err := config.Load()
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "bot.grpc.target is required")
+	})
+
+	t.Run("sql access type requires postgres config", func(t *testing.T) {
+		t.Setenv(config.ConfigPathEnvKey, filepath.Join(t.TempDir(), "missing.yaml"))
+		t.Setenv("APP_SCRAPPER_DB_ACCESS_TYPE", "sql")
+
+		_, err := config.Load()
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "db.postgres.host is required")
 	})
 }
 

@@ -62,19 +62,19 @@ func (f *Fetcher) fetchStackOverflowQuestionUpdatedAt(ctx context.Context, rawUR
 		} `json:"items"`
 	}
 	if err = json.NewDecoder(response.Body).Decode(&payload); err != nil {
-		return time.Time{}, fmt.Errorf("%w: stackoverflow decode: %v", ErrInvalidResponse, err)
+		return time.Time{}, fmt.Errorf("%w: stackoverflow decode: %w", ErrInvalidResponse, err)
 	}
 
 	if len(payload.Items) == 0 {
 		return time.Time{}, ports.ErrLinkResourceNotFound
 	}
 
-	unixTs := payload.Items[0].LastActivityDate
-	if unixTs <= 0 {
+	unixTS := payload.Items[0].LastActivityDate
+	if unixTS <= 0 {
 		return time.Time{}, fmt.Errorf("%w: stackoverflow last_activity_date is invalid", ErrInvalidResponse)
 	}
 
-	updatedAt = time.Unix(unixTs, 0).UTC()
+	updatedAt = time.Unix(unixTS, 0).UTC()
 
 	return updatedAt, nil
 }
@@ -82,7 +82,7 @@ func (f *Fetcher) fetchStackOverflowQuestionUpdatedAt(ctx context.Context, rawUR
 func parseStackOverflowQuestionID(rawURL string) (int64, error) {
 	parsed, err := url.ParseRequestURI(strings.TrimSpace(rawURL))
 	if err != nil {
-		return 0, fmt.Errorf("%w: stackoverflow parse url: %v", ErrInvalidResponse, err)
+		return 0, fmt.Errorf("%w: stackoverflow parse url: %w", ErrInvalidResponse, err)
 	}
 
 	host := strings.TrimPrefix(strings.ToLower(parsed.Hostname()), "www.")
@@ -91,7 +91,7 @@ func parseStackOverflowQuestionID(rawURL string) (int64, error) {
 	}
 
 	segments := pathSegments(parsed.Path)
-	if len(segments) < 2 {
+	if len(segments) < stackoverflowMinSegment {
 		return 0, fmt.Errorf("%w: stackoverflow path=%q", ErrInvalidResponse, parsed.Path)
 	}
 

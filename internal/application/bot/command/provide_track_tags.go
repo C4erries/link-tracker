@@ -35,11 +35,11 @@ type ProvideTrackTagsResult struct {
 type ProvideTrackTagsHandler struct {
 	repository      ports.TrackRepository
 	scrapperGateway ports.ScrapperGateway
-	tx              app.Tx
+	transactor      app.Transactor
 }
 
 func NewProvideTrackTagsHandler(
-	tx app.Tx,
+	transactor app.Transactor,
 	repository ports.TrackRepository,
 	scrapperGateway ports.ScrapperGateway,
 ) (*ProvideTrackTagsHandler, error) {
@@ -47,8 +47,8 @@ func NewProvideTrackTagsHandler(
 		return nil, ports.ErrTrackRepositoryNil
 	}
 
-	if tx == nil {
-		return nil, app.ErrTxNil
+	if transactor == nil {
+		return nil, app.ErrTransactorNil
 	}
 
 	if scrapperGateway == nil {
@@ -58,7 +58,7 @@ func NewProvideTrackTagsHandler(
 	return &ProvideTrackTagsHandler{
 		repository:      repository,
 		scrapperGateway: scrapperGateway,
-		tx:              tx,
+		transactor:      transactor,
 	}, nil
 }
 
@@ -88,19 +88,18 @@ func (h *ProvideTrackTagsHandler) Handle(ctx context.Context, cmd ProvideTrackTa
 		return nil
 	})
 	if err != nil {
-		return ProvideTrackTagsResult{}, err
+		return ProvideTrackTagsResult{}, fmt.Errorf("update track session: %w", err)
 	}
 
-	err = h.scrapperGateway.AddLink(ctx, cmd.ChatID, pendingURL, normalizedTags)
-	if err != nil {
-		if errors.Is(err, ports.ErrLinkAlreadyTracked) {
-			return ProvideTrackTagsResult{}, ErrLinkAlreadyTracked
+	err = h.transactor.WithTx(ctx, func(ctx context.Context) error {
+		if addErr := h.scrapperGateway.AddLink(ctx, cmd.ChatID, pendingURL, normalizedTags); addErr != nil {
+			if errors.Is(addErr, ports.ErrLinkAlreadyTracked) {
+				return ErrLinkAlreadyTracked
+			}
+
+			return fmt.Errorf("add link: %w", addErr)
 		}
 
-		return ProvideTrackTagsResult{}, err
-	}
-
-	err = h.tx.WithTx(ctx, func(ctx context.Context) error {
 		return h.repository.Update(ctx, cmd.ChatID, func(session *domain.TrackSession) error {
 			session.State = domain.TrackStateIdle
 			session.PendingURL = ""
@@ -110,7 +109,7 @@ func (h *ProvideTrackTagsHandler) Handle(ctx context.Context, cmd ProvideTrackTa
 		})
 	})
 	if err != nil {
-		return ProvideTrackTagsResult{}, err
+		return ProvideTrackTagsResult{}, fmt.Errorf("provide track tags tx: %w", err)
 	}
 
 	return ProvideTrackTagsResult{

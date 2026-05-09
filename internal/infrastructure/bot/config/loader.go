@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 )
 
 const (
@@ -15,6 +16,9 @@ const (
 	DefaultGRPCAddr           = ":8090"
 	DefaultScrapperTransport  = TransportHTTP
 	DefaultScrapperGRPCTarget = "localhost:8091"
+
+	DefaultSessionTTL     = 30 * time.Minute
+	DefaultSessionMaxSize = 10_000
 
 	DefaultConfigPath = "configs/bot.yaml"
 	ConfigPathEnvKey  = "APP_BOT_CONFIG_PATH"
@@ -30,6 +34,16 @@ type Config struct {
 	HTTP     HTTPConfig     `mapstructure:"http"`
 	GRPC     GRPCConfig     `mapstructure:"grpc"`
 	Scrapper ScrapperConfig `mapstructure:"scrapper"`
+	Storage  StorageConfig  `mapstructure:"storage"`
+}
+
+type StorageConfig struct {
+	Session SessionStorageConfig `mapstructure:"session"`
+}
+
+type SessionStorageConfig struct {
+	TTL     time.Duration `mapstructure:"ttl"`
+	MaxSize int           `mapstructure:"max_size"`
 }
 
 type TelegramConfig struct {
@@ -69,7 +83,7 @@ func Load() (Config, error) {
 
 	cfg.normalize()
 
-	if err := cfg.validate(); err != nil {
+	if err = cfg.validate(); err != nil {
 		return Config{}, err
 	}
 
@@ -95,11 +109,19 @@ func (c *Config) validate() error {
 	}
 
 	if c.Telegram.PollTimeoutSec <= 0 {
-		return fmt.Errorf("telegram.poll_timeout_sec must be greater than zero")
+		return errors.New("telegram.poll_timeout_sec must be greater than zero")
 	}
 
 	if c.Scrapper.TimeoutSec <= 0 {
-		return fmt.Errorf("scrapper.timeout_sec must be greater than zero")
+		return errors.New("scrapper.timeout_sec must be greater than zero")
+	}
+
+	if c.Storage.Session.TTL < 0 {
+		return errors.New("storage.session.ttl must be non-negative")
+	}
+
+	if c.Storage.Session.MaxSize < 0 {
+		return errors.New("storage.session.max_size must be non-negative")
 	}
 
 	switch c.Scrapper.Transport {

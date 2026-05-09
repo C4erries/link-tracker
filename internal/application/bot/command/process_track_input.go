@@ -3,6 +3,7 @@ package command
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/bot/ports"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
@@ -78,7 +79,7 @@ func NewProcessTrackInputHandler(
 func (h *ProcessTrackInputHandler) Handle(ctx context.Context, cmd ProcessTrackInputCommand) (ProcessTrackInputResult, error) {
 	trackSession, err := h.repository.Get(ctx, cmd.ChatID)
 	if err != nil {
-		return ProcessTrackInputResult{}, err
+		return ProcessTrackInputResult{}, fmt.Errorf("get track session: %w", err)
 	}
 
 	switch trackSession.State {
@@ -107,7 +108,7 @@ func (h *ProcessTrackInputHandler) handleAwaitingURL(ctx context.Context, cmd Pr
 			return ProcessTrackInputResult{Status: ProcessTrackInputStatusNoActiveFlow}, nil
 		}
 
-		return ProcessTrackInputResult{}, err
+		return ProcessTrackInputResult{}, fmt.Errorf("provide track url: %w", err)
 	}
 
 	return ProcessTrackInputResult{Status: ProcessTrackInputStatusAwaitingTags}, nil
@@ -131,7 +132,7 @@ func (h *ProcessTrackInputHandler) handleAwaitingTags(ctx context.Context, cmd P
 		case errors.Is(err, ports.ErrChatNotFound):
 			return ProcessTrackInputResult{Status: ProcessTrackInputStatusChatNotRegistered}, nil
 		default:
-			return ProcessTrackInputResult{}, err
+			return ProcessTrackInputResult{}, fmt.Errorf("provide track tags: %w", err)
 		}
 	}
 

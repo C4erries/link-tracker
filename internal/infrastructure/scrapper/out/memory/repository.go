@@ -2,9 +2,7 @@ package memory
 
 import (
 	"context"
-	"net/url"
 	"sort"
-	"strings"
 	"sync"
 	"time"
 
@@ -33,6 +31,9 @@ func NewRepository() *Repository {
 		subsByChat:   make(map[domain.ChatID]map[domain.LinkID]domain.Subscription),
 		subsByLinkID: make(map[domain.LinkID]map[domain.ChatID]domain.Subscription),
 	}
+}
+
+func (r *Repository) Close() {
 }
 
 func (r *Repository) RegisterChat(_ context.Context, chatID domain.ChatID) error {
@@ -104,7 +105,7 @@ func (r *Repository) AddLink(
 
 	byLink[chatID] = subscription
 
-	return makeLinkRecord(&trackedLink, subscription), nil
+	return ports.NewLinkRecord(&trackedLink, subscription), nil
 }
 
 func (r *Repository) RemoveLink(_ context.Context, chatID domain.ChatID, linkURL string) (ports.LinkRecord, error) {
@@ -130,10 +131,14 @@ func (r *Repository) RemoveLink(_ context.Context, chatID domain.ChatID, linkURL
 	trackedLink := r.linksByID[linkID]
 	r.removeSubscriptionLocked(chatID, linkID)
 
-	return makeLinkRecord(&trackedLink, subscription), nil
+	return ports.NewLinkRecord(&trackedLink, subscription), nil
 }
 
-func (r *Repository) ListLinks(_ context.Context, chatID domain.ChatID) ([]ports.LinkRecord, error) {
+func (r *Repository) ListLinks(
+	_ context.Context,
+	chatID domain.ChatID,
+	offset, limit int32,
+) ([]ports.LinkRecord, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 
@@ -150,7 +155,7 @@ func (r *Repository) ListLinks(_ context.Context, chatID domain.ChatID) ([]ports
 			continue
 		}
 
-		records = append(records, makeLinkRecord(&trackedLink, subscription))
+		records = append(records, ports.NewLinkRecord(&trackedLink, subscription))
 	}
 
 	sort.Slice(records, func(i, j int) bool {
@@ -161,10 +166,10 @@ func (r *Repository) ListLinks(_ context.Context, chatID domain.ChatID) ([]ports
 		return records[i].ID < records[j].ID
 	})
 
-	return records, nil
+	return paginateSlice(records, offset, limit), nil
 }
 
-func (r *Repository) ListTrackedLinks(_ context.Context) ([]domain.TrackedLink, error) {
+func (r *Repository) ListTrackedLinks(_ context.Context, offset, limit int32) ([]domain.TrackedLink, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 
@@ -181,7 +186,94 @@ func (r *Repository) ListTrackedLinks(_ context.Context) ([]domain.TrackedLink, 
 		return links[i].ID < links[j].ID
 	})
 
-	return links, nil
+	return paginateSlice(links, offset, limit), nil
+}
+
+func (r *Repository) AddLinkTag(_ context.Context, chatID domain.ChatID, linkURL, tag string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	subscription, err := r.getSubscriptionLocked(chatID, linkURL)
+	if err != nil {
+		return err
+	}
+
+	for _, existingTag := range subscription.Tags {
+		if existingTag == tag {
+			return appscrapper.ErrTagAlreadyExists
+		}
+	}
+
+	subscription.Tags = append(subscription.Tags, tag)
+	r.setSubscriptionLocked(subscription)
+
+	return nil
+}
+
+func (r *Repository) RemoveLinkTag(_ context.Context, chatID domain.ChatID, linkURL, tag string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	subscription, err := r.getSubscriptionLocked(chatID, linkURL)
+	if err != nil {
+		return err
+	}
+
+	tagIndex := -1
+
+	for i, existingTag := range subscription.Tags {
+		if existingTag == tag {
+			tagIndex = i
+			break
+		}
+	}
+
+	if tagIndex == -1 {
+		return appscrapper.ErrTagNotFound
+	}
+
+	subscription.Tags = append(subscription.Tags[:tagIndex], subscription.Tags[tagIndex+1:]...)
+	r.setSubscriptionLocked(subscription)
+
+	return nil
+}
+
+func (r *Repository) ListLinkTags(
+	_ context.Context,
+	chatID domain.ChatID,
+	linkURL string,
+	offset, limit int32,
+) ([]string, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+
+	subscription, err := r.getSubscriptionLocked(chatID, linkURL)
+	if err != nil {
+		return nil, err
+	}
+
+	tags := slicesx.CloneStrings(subscription.Tags)
+	sort.Strings(tags)
+
+	return paginateSlice(tags, offset, limit), nil
+}
+
+func paginateSlice[T any](items []T, offset, limit int32) []T {
+	if offset < 0 {
+		offset = 0
+	}
+
+	total := int32(len(items)) //nolint:gosec // bounded by repository size.
+	if offset >= total {
+		return []T{}
+	}
+
+	end := total
+	if limit > 0 && offset+limit < total {
+		end = offset + limit
+	}
+
+	return items[offset:end]
 }
 
 func (r *Repository) ListSubscriptionsByLinkID(_ context.Context, linkID domain.LinkID) ([]domain.Subscription, error) {
@@ -238,7 +330,7 @@ func (r *Repository) ensureTrackedLinkLocked(rawURL string) (domain.LinkID, doma
 	trackedLink := domain.TrackedLink{
 		ID:     linkID,
 		URL:    rawURL,
-		Source: detectLinkSource(rawURL),
+		Source: domain.DetectLinkSource(rawURL),
 	}
 
 	r.linksByID[linkID] = trackedLink
@@ -264,15 +356,32 @@ func (r *Repository) removeSubscriptionLocked(chatID domain.ChatID, linkID domai
 	delete(r.linkIDByURL, trackedLink.URL)
 }
 
-func makeLinkRecord(trackedLink *domain.TrackedLink, subscription domain.Subscription) ports.LinkRecord {
-	return ports.LinkRecord{
-		ID:                    int64(trackedLink.ID),
-		URL:                   trackedLink.URL,
-		Source:                trackedLink.Source,
-		Tags:                  slicesx.CloneStrings(subscription.Tags),
-		LastCheckedAt:         trackedLink.LastCheckedAt,
-		LastObservedUpdatedAt: trackedLink.LastObservedUpdatedAt,
+func (r *Repository) getSubscriptionLocked(
+	chatID domain.ChatID,
+	linkURL string,
+) (domain.Subscription, error) {
+	if _, exists := r.chats[chatID]; !exists {
+		return domain.Subscription{}, appscrapper.ErrChatNotFound
 	}
+
+	linkID, exists := r.linkIDByURL[linkURL]
+	if !exists {
+		return domain.Subscription{}, appscrapper.ErrLinkNotFound
+	}
+
+	subscription, exists := r.subsByChat[chatID][linkID]
+	if !exists {
+		return domain.Subscription{}, appscrapper.ErrLinkNotFound
+	}
+
+	return cloneSubscription(subscription), nil
+}
+
+func (r *Repository) setSubscriptionLocked(subscription domain.Subscription) {
+	updatedSubscription := cloneSubscription(subscription)
+
+	r.subsByChat[subscription.ChatID][subscription.LinkID] = updatedSubscription
+	r.subsByLinkID[subscription.LinkID][subscription.ChatID] = updatedSubscription
 }
 
 func cloneSubscription(subscription domain.Subscription) domain.Subscription {
@@ -281,57 +390,4 @@ func cloneSubscription(subscription domain.Subscription) domain.Subscription {
 		LinkID: subscription.LinkID,
 		Tags:   slicesx.CloneStrings(subscription.Tags),
 	}
-}
-
-func detectLinkSource(rawURL string) domain.LinkSource {
-	parsed, err := url.ParseRequestURI(strings.TrimSpace(rawURL))
-	if err != nil {
-		return domain.LinkSourceUnknown
-	}
-
-	host := strings.TrimPrefix(strings.ToLower(parsed.Hostname()), "www.")
-	segments := pathSegments(parsed.Path)
-
-	switch host {
-	case "github.com":
-		if len(segments) == 2 {
-			return domain.LinkSourceGithubRepo
-		}
-	case "stackoverflow.com":
-		if len(segments) >= 2 && (segments[0] == "questions" || segments[0] == "q") && isDigits(segments[1]) {
-			return domain.LinkSourceStackOverflowQuestion
-		}
-	}
-
-	return domain.LinkSourceUnknown
-}
-
-func pathSegments(path string) []string {
-	raw := strings.Split(strings.Trim(path, "/"), "/")
-
-	segments := make([]string, 0, len(raw))
-	for _, part := range raw {
-		part = strings.TrimSpace(part)
-		if part == "" {
-			continue
-		}
-
-		segments = append(segments, part)
-	}
-
-	return segments
-}
-
-func isDigits(value string) bool {
-	if value == "" {
-		return false
-	}
-
-	for _, r := range value {
-		if r < '0' || r > '9' {
-			return false
-		}
-	}
-
-	return true
 }

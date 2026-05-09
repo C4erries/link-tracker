@@ -39,7 +39,7 @@ func TestCheckLinkUpdatesSendsOnlySubscribedChats(t *testing.T) {
 	updateSender := portsmocks.NewLinkUpdateSender(t)
 
 	repository.EXPECT().
-		ListTrackedLinks(mock.Anything).
+		ListTrackedLinks(mock.Anything, int32(0), int32(100)).
 		Return([]domain.TrackedLink{linkWithUpdate, linkWithoutUpdate}, nil).
 		Once()
 
@@ -97,6 +97,57 @@ func TestCheckLinkUpdatesSendsOnlySubscribedChats(t *testing.T) {
 
 	assert.Equal(t, 2, result.CheckedLinks)
 	assert.Equal(t, 1, result.SentUpdates)
+}
+
+func TestCheckLinkUpdatesDoesNotAdvanceObservedStateOnSendFailure(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, time.March, 11, 12, 0, 0, 0, time.UTC)
+	link := domain.TrackedLink{
+		ID:                    10,
+		URL:                   "https://github.com/golang/go",
+		Source:                domain.LinkSourceGithubRepo,
+		LastObservedUpdatedAt: now.Add(-2 * time.Hour),
+	}
+	newUpdatedAt := now.Add(-30 * time.Minute)
+
+	repository := portsmocks.NewRepository(t)
+	metadataFetcher := portsmocks.NewLinkMetadataFetcher(t)
+	updateSender := portsmocks.NewLinkUpdateSender(t)
+
+	repository.EXPECT().
+		ListTrackedLinks(mock.Anything, int32(0), int32(100)).
+		Return([]domain.TrackedLink{link}, nil).
+		Once()
+
+	metadataFetcher.EXPECT().
+		FetchLastUpdatedAt(mock.Anything, link).
+		Return(newUpdatedAt, nil).
+		Once()
+
+	repository.EXPECT().
+		ListSubscriptionsByLinkID(mock.Anything, link.ID).
+		Return([]domain.Subscription{{ChatID: 11, LinkID: link.ID}}, nil).
+		Once()
+
+	updateSender.EXPECT().
+		SendLinkUpdate(mock.Anything, mock.Anything).
+		Return(assert.AnError).
+		Once()
+
+	repository.EXPECT().
+		UpdateTrackedLinkCheckState(mock.Anything, link.ID, now, link.LastObservedUpdatedAt).
+		Return(nil).
+		Once()
+
+	handler, err := scrappercommand.NewCheckLinkUpdatesHandler(repository, metadataFetcher, updateSender)
+	require.NoError(t, err)
+
+	result, err := handler.Handle(context.Background(), scrappercommand.CheckLinkUpdatesCommand{Now: now})
+	require.Error(t, err)
+	require.ErrorContains(t, err, "send link update")
+	assert.Equal(t, 1, result.CheckedLinks)
+	assert.Equal(t, 0, result.SentUpdates)
 }
 
 func containsChatID(chatIDs []domain.ChatID, target domain.ChatID) bool {

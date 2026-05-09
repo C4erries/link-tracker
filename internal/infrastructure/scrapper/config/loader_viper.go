@@ -22,6 +22,13 @@ var scrapperConfigKeys = []string{
 	"metadata.github.token",
 	"metadata.stackoverflow.base_url",
 	"scheduler.check_interval_sec",
+	"db.access_type",
+	"db.postgres.host",
+	"db.postgres.port",
+	"db.postgres.database",
+	"db.postgres.user",
+	"db.postgres.password",
+	"db.postgres.ssl_mode",
 }
 
 func loadWithViper() (Config, error) {
@@ -51,6 +58,9 @@ func setScrapperDefaults(v *viper.Viper) {
 	v.SetDefault("bot.grpc.target", DefaultBotGRPCTarget)
 	v.SetDefault("metadata.timeout_sec", DefaultMetadataTimeoutSec)
 	v.SetDefault("scheduler.check_interval_sec", DefaultCheckIntervalSec)
+	v.SetDefault("db.access_type", DefaultDBAccessType)
+	v.SetDefault("db.postgres.port", DefaultPostgresPort)
+	v.SetDefault("db.postgres.ssl_mode", DefaultPostgresSSLMode)
 }
 
 func setScrapperEnvBindings(v *viper.Viper) {

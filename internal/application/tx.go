@@ -5,8 +5,8 @@ import (
 	"errors"
 )
 
-var ErrTxNil = errors.New("tx is nil")
+var ErrTransactorNil = errors.New("transactor is nil")
 
-type Tx interface {
+type Transactor interface {
 	WithTx(context.Context, func(context.Context) error) error
 }

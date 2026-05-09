@@ -20,6 +20,7 @@ func TestNewClientWithFactory(t *testing.T) {
 	t.Parallel()
 
 	factoryErr := errors.New("factory failed")
+	errFactoryNotCalled := errors.New("factory must not be called")
 
 	tests := []struct {
 		name            string
@@ -33,14 +34,14 @@ func TestNewClientWithFactory(t *testing.T) {
 			name:            "nil logger",
 			cfg:             newClientConfig("token", 10),
 			logger:          nil,
-			factory:         func(_ string) (telegramclient.BotAPI, error) { return nil, nil },
+			factory:         func(_ string) (telegramclient.BotAPI, error) { return nil, errFactoryNotCalled },
 			wantErrContains: "logger is nil",
 		},
 		{
 			name:            "empty token",
 			cfg:             newClientConfig("", 10),
 			logger:          testtools.NewTestLogger(),
-			factory:         func(_ string) (telegramclient.BotAPI, error) { return nil, nil },
+			factory:         func(_ string) (telegramclient.BotAPI, error) { return nil, errFactoryNotCalled },
 			wantErrContains: "token is empty",
 		},
 		{
@@ -85,7 +86,7 @@ func TestNewClientWithFactory(t *testing.T) {
 				assert.Contains(t, err.Error(), tt.wantErrContains)
 
 				if tt.wantErrIs != nil {
-					assert.ErrorIs(t, err, tt.wantErrIs)
+					require.ErrorIs(t, err, tt.wantErrIs)
 				}
 
 				assert.Nil(t, client)
@@ -223,7 +224,7 @@ func TestClientSendMessage(t *testing.T) {
 			err = client.SendMessage(tt.out)
 			if tt.wantError != nil {
 				require.Error(t, err)
-				assert.ErrorIs(t, err, tt.wantError)
+				require.ErrorIs(t, err, tt.wantError)
 			} else {
 				require.NoError(t, err)
 			}

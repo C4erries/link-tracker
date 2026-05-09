@@ -67,7 +67,7 @@ func (f *Fetcher) fetchGitHubRepoUpdatedAt(ctx context.Context, rawURL string) (
 		UpdatedAt time.Time `json:"updated_at"`
 	}
 	if err = json.NewDecoder(response.Body).Decode(&payload); err != nil {
-		return time.Time{}, fmt.Errorf("%w: github decode: %v", ErrInvalidResponse, err)
+		return time.Time{}, fmt.Errorf("%w: github decode: %w", ErrInvalidResponse, err)
 	}
 
 	if payload.UpdatedAt.IsZero() {
@@ -82,7 +82,7 @@ func (f *Fetcher) fetchGitHubRepoUpdatedAt(ctx context.Context, rawURL string) (
 func parseGitHubRepo(rawURL string) (string, string, error) {
 	parsed, err := url.ParseRequestURI(strings.TrimSpace(rawURL))
 	if err != nil {
-		return "", "", fmt.Errorf("%w: github parse url: %v", ErrInvalidResponse, err)
+		return "", "", fmt.Errorf("%w: github parse url: %w", ErrInvalidResponse, err)
 	}
 
 	host := strings.TrimPrefix(strings.ToLower(parsed.Hostname()), "www.")
@@ -91,7 +91,7 @@ func parseGitHubRepo(rawURL string) (string, string, error) {
 	}
 
 	segments := pathSegments(parsed.Path)
-	if len(segments) != 2 {
+	if len(segments) != githubRepoSegments {
 		return "", "", fmt.Errorf("%w: github path=%q", ErrInvalidResponse, parsed.Path)
 	}
 

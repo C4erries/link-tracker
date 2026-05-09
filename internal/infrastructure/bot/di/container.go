@@ -38,6 +38,8 @@ const (
 	listCommandDescription   = "показать отслеживаемые ссылки"
 	cancelCommandDescription = "отменить текущий процесс " +
 		"отслеживания"
+
+	httpReadHeaderTimeout = 5 * time.Second
 )
 
 type BotContainer struct {
@@ -51,6 +53,74 @@ type BotContainer struct {
 
 type ScrapperReadinessChecker interface {
 	Check(ctx context.Context) error
+}
+
+func NewBotContainer(baseLogger *slog.Logger) (*BotContainer, error) {
+	if baseLogger == nil {
+		return nil, errors.New("base logger is nil")
+	}
+
+	cfg, err := config.Load()
+	if err != nil {
+		return nil, fmt.Errorf("load config: %w", err)
+	}
+
+	storage := memoryout.NewInMemoryStorage(cfg.Storage.Session.TTL, cfg.Storage.Session.MaxSize)
+	transactor := memoryout.NewNoopTransactor()
+	trackRepository := memoryout.NewTrackRepository(storage)
+
+	scrapperDeps, err := newScrapperDependencies(&cfg)
+	if err != nil {
+		return nil, err
+	}
+
+	useCases, err := newBotUseCases(trackRepository, transactor, scrapperDeps.gateway, scrapperDeps.trackedLinksQueryGateway)
+	if err != nil {
+		return nil, err
+	}
+
+	registry, err := newCommandRegistry(useCases)
+	if err != nil {
+		return nil, err
+	}
+
+	dispatcher, err := telegram.NewDispatcher(baseLogger.With(slog.String("component", "dispatcher")), registry)
+	if err != nil {
+		return nil, fmt.Errorf("create dispatcher: %w", err)
+	}
+
+	client, err := newTelegramClient(&cfg, baseLogger.With(slog.String("component", "telegram_client")))
+	if err != nil {
+		return nil, err
+	}
+
+	notifyLinkUpdateUseCase, err := newNotifyLinkUpdateUseCase(client)
+	if err != nil {
+		return nil, err
+	}
+
+	incomingTransport, err := newIncomingTransport(&cfg, baseLogger, notifyLinkUpdateUseCase)
+	if err != nil {
+		return nil, err
+	}
+
+	if err = setTelegramCommands(client, registry); err != nil {
+		return nil, err
+	}
+
+	runner, err := telegram.NewRunner(baseLogger.With(slog.String("component", "telegram_runner")), client, dispatcher)
+	if err != nil {
+		return nil, fmt.Errorf("create runner: %w", err)
+	}
+
+	return &BotContainer{
+		Runner:                 runner,
+		HTTPServer:             incomingTransport.httpServer,
+		GRPCServer:             incomingTransport.grpcServer,
+		GRPCAddr:               incomingTransport.grpcAddr,
+		scrapperReadinessCheck: scrapperDeps.readinessChecker,
+		closeFn:                scrapperDeps.closeFn,
+	}, nil
 }
 
 func (c *BotContainer) Close() error {
@@ -97,78 +167,10 @@ func (c *BotContainer) WaitScrapperReady(ctx context.Context, logger *slog.Logge
 
 		select {
 		case <-ctx.Done():
-			return ctx.Err()
+			return fmt.Errorf("wait scrapper ready: %w", ctx.Err())
 		case <-time.After(checkInterval):
 		}
 	}
-}
-
-func NewBotContainer(baseLogger *slog.Logger) (*BotContainer, error) {
-	if baseLogger == nil {
-		return nil, errors.New("base logger is nil")
-	}
-
-	cfg, err := config.Load()
-	if err != nil {
-		return nil, fmt.Errorf("load config: %w", err)
-	}
-
-	storage := memoryout.NewInMemoryStorage()
-	tx := memoryout.NewNoopTx()
-	trackRepository := memoryout.NewTrackRepository(storage)
-
-	scrapperDeps, err := newScrapperDependencies(&cfg)
-	if err != nil {
-		return nil, err
-	}
-
-	useCases, err := newBotUseCases(trackRepository, tx, scrapperDeps.gateway, scrapperDeps.trackedLinksQueryGateway)
-	if err != nil {
-		return nil, err
-	}
-
-	registry, err := newCommandRegistry(useCases)
-	if err != nil {
-		return nil, err
-	}
-
-	dispatcher, err := telegram.NewDispatcher(baseLogger.With(slog.String("component", "dispatcher")), registry)
-	if err != nil {
-		return nil, fmt.Errorf("create dispatcher: %w", err)
-	}
-
-	client, err := newTelegramClient(&cfg, baseLogger.With(slog.String("component", "telegram_client")))
-	if err != nil {
-		return nil, err
-	}
-
-	notifyLinkUpdateUseCase, err := newNotifyLinkUpdateUseCase(client)
-	if err != nil {
-		return nil, err
-	}
-
-	incomingTransport, err := newIncomingTransport(&cfg, baseLogger, notifyLinkUpdateUseCase)
-	if err != nil {
-		return nil, err
-	}
-
-	if err := setTelegramCommands(client, registry); err != nil {
-		return nil, err
-	}
-
-	runner, err := telegram.NewRunner(baseLogger.With(slog.String("component", "telegram_runner")), client, dispatcher)
-	if err != nil {
-		return nil, fmt.Errorf("create runner: %w", err)
-	}
-
-	return &BotContainer{
-		Runner:                 runner,
-		HTTPServer:             incomingTransport.httpServer,
-		GRPCServer:             incomingTransport.grpcServer,
-		GRPCAddr:               incomingTransport.grpcAddr,
-		scrapperReadinessCheck: scrapperDeps.readinessChecker,
-		closeFn:                scrapperDeps.closeFn,
-	}, nil
 }
 
 type scrapperDependencies struct {
@@ -226,8 +228,8 @@ func newScrapperDependencies(cfg *config.Config) (scrapperDependencies, error) {
 			trackedLinksQueryGateway: grpcGateway,
 			readinessChecker:         grpcGateway,
 			closeFn: func() error {
-				if err := grpcGateway.Close(); err != nil {
-					return fmt.Errorf("close scrapper client: %w", err)
+				if closeErr := grpcGateway.Close(); closeErr != nil {
+					return fmt.Errorf("close scrapper client: %w", closeErr)
 				}
 
 				return nil
@@ -240,11 +242,11 @@ func newScrapperDependencies(cfg *config.Config) (scrapperDependencies, error) {
 
 func newBotUseCases(
 	trackRepository ports.TrackRepository,
-	tx app.Tx,
+	transactor app.Transactor,
 	scrapperGateway ports.ScrapperGateway,
 	trackedLinksQueryGateway query.TrackedLinksQueryGateway,
 ) (botUseCases, error) {
-	startTrack, err := command.NewStartTrackHandler(trackRepository, tx)
+	startTrack, err := command.NewStartTrackHandler(trackRepository, transactor)
 	if err != nil {
 		return botUseCases{}, fmt.Errorf("create start track use case: %w", err)
 	}
@@ -254,7 +256,7 @@ func newBotUseCases(
 		return botUseCases{}, fmt.Errorf("create ensure chat registered use case: %w", err)
 	}
 
-	cancelTrack, err := command.NewCancelTrackHandler(tx, trackRepository)
+	cancelTrack, err := command.NewCancelTrackHandler(transactor, trackRepository)
 	if err != nil {
 		return botUseCases{}, fmt.Errorf("create cancel track use case: %w", err)
 	}
@@ -264,12 +266,12 @@ func newBotUseCases(
 		return botUseCases{}, fmt.Errorf("create untrack use case: %w", err)
 	}
 
-	provideTrackURL, err := command.NewProvideTrackURLHandler(trackRepository, tx)
+	provideTrackURL, err := command.NewProvideTrackURLHandler(trackRepository, transactor)
 	if err != nil {
 		return botUseCases{}, fmt.Errorf("create provide track url use case: %w", err)
 	}
 
-	provideTrackTags, err := command.NewProvideTrackTagsHandler(tx, trackRepository, scrapperGateway)
+	provideTrackTags, err := command.NewProvideTrackTagsHandler(transactor, trackRepository, scrapperGateway)
 	if err != nil {
 		return botUseCases{}, fmt.Errorf("create provide track tags use case: %w", err)
 	}
@@ -347,27 +349,27 @@ func newCommandRegistry(useCases botUseCases) (*telegram.CommandRegistry, error)
 		return nil, fmt.Errorf("create unknown handler: %w", err)
 	}
 
-	if err := registerCommand(registry, telegram.CommandTypeStart, startCommandDescription, startHandler); err != nil {
+	if err = registerCommand(registry, telegram.CommandTypeStart, startCommandDescription, startHandler); err != nil {
 		return nil, err
 	}
 
-	if err := registerCommand(registry, telegram.CommandTypeHelp, helpCommandDescription, helpHandler); err != nil {
+	if err = registerCommand(registry, telegram.CommandTypeHelp, helpCommandDescription, helpHandler); err != nil {
 		return nil, err
 	}
 
-	if err := registerCommand(registry, telegram.CommandTypeTrack, trackCommandDescription, trackHandler); err != nil {
+	if err = registerCommand(registry, telegram.CommandTypeTrack, trackCommandDescription, trackHandler); err != nil {
 		return nil, err
 	}
 
-	if err := registerCommand(registry, telegram.CommandTypeUntrack, untrackCommandDescription, untrackHandler); err != nil {
+	if err = registerCommand(registry, telegram.CommandTypeUntrack, untrackCommandDescription, untrackHandler); err != nil {
 		return nil, err
 	}
 
-	if err := registerCommand(registry, telegram.CommandTypeList, listCommandDescription, listHandler); err != nil {
+	if err = registerCommand(registry, telegram.CommandTypeList, listCommandDescription, listHandler); err != nil {
 		return nil, err
 	}
 
-	if err := registerCommand(registry, telegram.CommandTypeCancel, cancelCommandDescription, cancelHandler); err != nil {
+	if err = registerCommand(registry, telegram.CommandTypeCancel, cancelCommandDescription, cancelHandler); err != nil {
 		return nil, err
 	}
 
@@ -454,7 +456,7 @@ func newIncomingTransport(
 			httpServer: &nethttp.Server{
 				Addr:              cfg.HTTP.Addr,
 				Handler:           mux,
-				ReadHeaderTimeout: 5 * time.Second,
+				ReadHeaderTimeout: httpReadHeaderTimeout,
 			},
 		}, nil
 	case config.TransportGRPC:

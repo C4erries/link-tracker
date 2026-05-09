@@ -22,7 +22,12 @@ type BotAPI interface {
 type newTelegramAPIFunc func(token string) (BotAPI, error)
 
 func defaultNewTelegramAPI(token string) (BotAPI, error) {
-	return tgbotapi.NewBotAPI(token)
+	api, err := tgbotapi.NewBotAPI(token)
+	if err != nil {
+		return nil, fmt.Errorf("new telegram bot api: %w", err)
+	}
+
+	return api, nil
 }
 
 type Client struct {
@@ -31,12 +36,10 @@ type Client struct {
 	pollTimeoutSec int
 }
 
-//nolint:gocritic // Config is passed by value as an immutable snapshot.
 func NewClient(cfg config.Config, logger *slog.Logger) (*Client, error) {
 	return NewClientWithFactory(cfg, logger, defaultNewTelegramAPI)
 }
 
-//nolint:gocritic // Config is passed by value as an immutable snapshot.
 func NewClientWithFactory(cfg config.Config, logger *slog.Logger, factory newTelegramAPIFunc) (*Client, error) {
 	if logger == nil {
 		return nil, errors.New("logger is nil")
@@ -90,9 +93,11 @@ func (c *Client) SendMessage(om OutgoingMessage) error {
 
 	tgMsg := tgbotapi.NewMessage(om.ChatID, om.Text)
 
-	_, err := c.bot.Send(tgMsg)
+	if _, err := c.bot.Send(tgMsg); err != nil {
+		return fmt.Errorf("telegram send: %w", err)
+	}
 
-	return err
+	return nil
 }
 
 func (c *Client) StopReceivingUpdates() {

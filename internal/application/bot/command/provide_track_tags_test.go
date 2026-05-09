@@ -24,20 +24,20 @@ func TestProvideTrackTagsHandlerCtor(t *testing.T) {
 	t.Parallel()
 
 	repo := portsmocks.NewTrackRepository(t)
-	tx := appmocks.NewTx(t)
+	transactor := appmocks.NewTransactor(t)
 	scrapperGateway := portsmocks.NewScrapperGateway(t)
 
-	_, err := NewProvideTrackTagsHandler(tx, nil, scrapperGateway)
+	_, err := NewProvideTrackTagsHandler(transactor, nil, scrapperGateway)
 	require.Error(t, err)
-	assert.ErrorIs(t, err, ports.ErrTrackRepositoryNil)
+	require.ErrorIs(t, err, ports.ErrTrackRepositoryNil)
 
 	_, err = NewProvideTrackTagsHandler(nil, repo, scrapperGateway)
 	require.Error(t, err)
-	assert.ErrorIs(t, err, app.ErrTxNil)
+	require.ErrorIs(t, err, app.ErrTransactorNil)
 
-	_, err = NewProvideTrackTagsHandler(tx, repo, nil)
+	_, err = NewProvideTrackTagsHandler(transactor, repo, nil)
 	require.Error(t, err)
-	assert.ErrorIs(t, err, ports.ErrScrapperGatewayNil)
+	require.ErrorIs(t, err, ports.ErrScrapperGatewayNil)
 }
 
 func TestProvideTrackTagsHandlerHandle(t *testing.T) {
@@ -142,10 +142,10 @@ func TestProvideTrackTagsHandlerHandle(t *testing.T) {
 			t.Parallel()
 
 			repo := portsmocks.NewTrackRepository(t)
-			tx := appmocks.NewTx(t)
+			transactor := appmocks.NewTransactor(t)
 			scrapperGateway := portsmocks.NewScrapperGateway(t)
 
-			h, err := NewProvideTrackTagsHandler(tx, repo, scrapperGateway)
+			h, err := NewProvideTrackTagsHandler(transactor, repo, scrapperGateway)
 			require.NoError(t, err)
 
 			cmd := ProvideTrackTagsCommand{
@@ -183,8 +183,14 @@ func TestProvideTrackTagsHandlerHandle(t *testing.T) {
 				}).
 				Once()
 
-			if tt.firstErr == nil && tt.wantErr != ErrTrackStateAwaitingTagsRequired &&
-				tt.wantErr != ErrTrackPendingURLEmpty && tt.wantErr != ErrTrackTagTooLong {
+			if tt.firstErr == nil && !errors.Is(tt.wantErr, ErrTrackStateAwaitingTagsRequired) &&
+				!errors.Is(tt.wantErr, ErrTrackPendingURLEmpty) && !errors.Is(tt.wantErr, ErrTrackTagTooLong) {
+				transactor.EXPECT().WithTx(mock.Anything, mock.Anything).RunAndReturn(
+					func(ctx context.Context, fn func(context.Context) error) error {
+						return fn(ctx)
+					},
+				).Once()
+
 				scrapperGateway.EXPECT().
 					AddLink(mock.Anything, cmd.ChatID, tt.session.PendingURL, tt.wantTags).
 					Return(tt.gatewayErr).
@@ -192,12 +198,6 @@ func TestProvideTrackTagsHandlerHandle(t *testing.T) {
 			}
 
 			if tt.expectReset && tt.gatewayErr == nil {
-				tx.EXPECT().WithTx(mock.Anything, mock.Anything).RunAndReturn(
-					func(ctx context.Context, fn func(context.Context) error) error {
-						return fn(ctx)
-					},
-				).Once()
-
 				repo.EXPECT().
 					Update(mock.Anything, cmd.ChatID, mock.Anything).
 					RunAndReturn(func(_ context.Context, _ domain.ChatID, mutate func(*domain.TrackSession) error) error {
@@ -216,7 +216,7 @@ func TestProvideTrackTagsHandlerHandle(t *testing.T) {
 
 						require.NoError(t, mutateErr)
 						assert.Equal(t, domain.TrackStateIdle, session.State)
-						assert.Equal(t, "", session.PendingURL)
+						assert.Empty(t, session.PendingURL)
 						assert.Nil(t, session.PendingTags)
 
 						return nil

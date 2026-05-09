@@ -16,6 +16,8 @@ const defaultLinkUpdateDescription = "link updated"
 
 const defaultLinkCheckWorkers = 4
 
+const trackedLinksPageSize int32 = 100
+
 type CheckLinkUpdatesCommand struct {
 	Now time.Time
 }
@@ -66,18 +68,50 @@ func (h *CheckLinkUpdatesHandler) Handle(ctx context.Context, cmd CheckLinkUpdat
 		now = time.Now().UTC()
 	}
 
-	links, err := h.repository.ListTrackedLinks(ctx)
-	if err != nil {
-		return CheckLinkUpdatesResult{}, err
+	var (
+		result    CheckLinkUpdatesResult
+		joinedErr error
+		offset    int32
+	)
+
+	for {
+		links, err := h.repository.ListTrackedLinks(ctx, offset, trackedLinksPageSize)
+		if err != nil {
+			return CheckLinkUpdatesResult{}, fmt.Errorf("list tracked links: %w", err)
+		}
+
+		if len(links) == 0 {
+			break
+		}
+
+		pageSent, pageErr := h.processPage(ctx, now, links)
+		result.CheckedLinks += len(links)
+		result.SentUpdates += pageSent
+
+		if pageErr != nil {
+			joinedErr = errors.Join(joinedErr, pageErr)
+		}
+
+		//nolint:gosec // bounded by trackedLinksPageSize.
+		if int32(len(links)) < trackedLinksPageSize {
+			break
+		}
+
+		//nolint:gosec // bounded by trackedLinksPageSize.
+		offset += int32(len(links))
 	}
 
-	result := CheckLinkUpdatesResult{
-		CheckedLinks: len(links),
-	}
+	return result, joinedErr
+}
 
+func (h *CheckLinkUpdatesHandler) processPage(
+	ctx context.Context,
+	now time.Time,
+	links []domain.TrackedLink,
+) (int, error) {
 	workers := linkCheckWorkerCount(len(links))
 	if workers == 0 {
-		return result, nil
+		return 0, nil
 	}
 
 	jobs := make(chan domain.TrackedLink)
@@ -109,11 +143,14 @@ func (h *CheckLinkUpdatesHandler) Handle(ctx context.Context, cmd CheckLinkUpdat
 	wg.Wait()
 	close(results)
 
-	var joinedErr error
+	var (
+		sentUpdates int
+		joinedErr   error
+	)
 
 	for processResult := range results {
 		if processResult.sent {
-			result.SentUpdates++
+			sentUpdates++
 		}
 
 		if processResult.err != nil {
@@ -121,7 +158,7 @@ func (h *CheckLinkUpdatesHandler) Handle(ctx context.Context, cmd CheckLinkUpdat
 		}
 	}
 
-	return result, joinedErr
+	return sentUpdates, joinedErr
 }
 
 func (h *CheckLinkUpdatesHandler) processLink(
@@ -147,12 +184,8 @@ func (h *CheckLinkUpdatesHandler) processLink(
 		newObservedUpdatedAt = lastUpdatedAt.UTC()
 	}
 
-	if err = h.repository.UpdateTrackedLinkCheckState(ctx, link.ID, now, newObservedUpdatedAt); err != nil {
-		return false, fmt.Errorf("update check state for link_id=%d url=%q: %w", link.ID, link.URL, err)
-	}
-
 	if !hasRealUpdate(link.LastObservedUpdatedAt, lastUpdatedAt) {
-		return false, nil
+		return false, h.updateCheckState(ctx, link, now, newObservedUpdatedAt)
 	}
 
 	subscriptions, err := h.repository.ListSubscriptionsByLinkID(ctx, link.ID)
@@ -162,7 +195,7 @@ func (h *CheckLinkUpdatesHandler) processLink(
 
 	chatIDs := uniqueChatIDs(subscriptions)
 	if len(chatIDs) == 0 {
-		return false, nil
+		return false, h.updateCheckState(ctx, link, now, newObservedUpdatedAt)
 	}
 
 	err = h.updateSender.SendLinkUpdate(ctx, ports.LinkUpdate{
@@ -172,10 +205,35 @@ func (h *CheckLinkUpdatesHandler) processLink(
 		ChatIDs:     chatIDs,
 	})
 	if err != nil {
+		updateErr := h.updateCheckState(ctx, link, now, link.LastObservedUpdatedAt)
+		if updateErr != nil {
+			return false, errors.Join(
+				fmt.Errorf("send link update for link_id=%d url=%q: %w", link.ID, link.URL, err),
+				updateErr,
+			)
+		}
+
 		return false, fmt.Errorf("send link update for link_id=%d url=%q: %w", link.ID, link.URL, err)
 	}
 
+	if updateErr := h.updateCheckState(ctx, link, now, newObservedUpdatedAt); updateErr != nil {
+		return false, updateErr
+	}
+
 	return true, nil
+}
+
+func (h *CheckLinkUpdatesHandler) updateCheckState(
+	ctx context.Context,
+	link *domain.TrackedLink,
+	now time.Time,
+	lastObservedUpdatedAt time.Time,
+) error {
+	if err := h.repository.UpdateTrackedLinkCheckState(ctx, link.ID, now, lastObservedUpdatedAt); err != nil {
+		return fmt.Errorf("update check state for link_id=%d url=%q: %w", link.ID, link.URL, err)
+	}
+
+	return nil
 }
 
 func linkCheckWorkerCount(linksCount int) int {

@@ -3,11 +3,11 @@ package httpin_test
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -26,7 +26,6 @@ const testLinkURL = "https://github.com/user/repo"
 
 type metadataFetcherStub struct{}
 
-//nolint:gocritic // interface method accepts value type by contract
 func (s metadataFetcherStub) FetchLastUpdatedAt(_ context.Context, _ domain.TrackedLink) (time.Time, error) {
 	return time.Now().UTC(), nil
 }
@@ -117,7 +116,7 @@ func TestScrapperHTTPContractScenarios(t *testing.T) {
 					assertBody: func(t *testing.T, body []byte) {
 						response := parseListLinksResponse(t, body)
 						assert.Equal(t, int32(0), response.Size)
-						assert.Len(t, response.Links, 0)
+						assert.Empty(t, response.Links)
 					},
 				},
 			},
@@ -217,6 +216,65 @@ func TestScrapperHTTPContractScenarios(t *testing.T) {
 				},
 			},
 		},
+		{
+			name: "3.7 manage link tags",
+			steps: []step{
+				{
+					name:       "register chat",
+					method:     http.MethodPost,
+					path:       "/tg-chat/1",
+					wantStatus: http.StatusOK,
+				},
+				{
+					name:       "add link",
+					method:     http.MethodPost,
+					path:       "/links",
+					headers:    map[string]string{"Tg-Chat-Id": "1"},
+					body:       `{"link":"` + testLinkURL + `","tags":["work"]}`,
+					wantStatus: http.StatusOK,
+				},
+				{
+					name:       "add tag",
+					method:     http.MethodPost,
+					path:       "/links/tags",
+					headers:    map[string]string{"Tg-Chat-Id": "1"},
+					body:       `{"link":"` + testLinkURL + `","tag":"backend"}`,
+					wantStatus: http.StatusOK,
+				},
+				{
+					name:       "get tags",
+					method:     http.MethodGet,
+					path:       "/links/tags?link=" + url.QueryEscape(testLinkURL),
+					headers:    map[string]string{"Tg-Chat-Id": "1"},
+					wantStatus: http.StatusOK,
+					assertBody: func(t *testing.T, body []byte) {
+						response := parseListLinkTagsResponse(t, body)
+						require.Equal(t, int32(2), response.Size)
+						require.Equal(t, []string{"backend", "work"}, response.Tags)
+					},
+				},
+				{
+					name:       "remove tag",
+					method:     http.MethodDelete,
+					path:       "/links/tags",
+					headers:    map[string]string{"Tg-Chat-Id": "1"},
+					body:       `{"link":"` + testLinkURL + `","tag":"backend"}`,
+					wantStatus: http.StatusOK,
+				},
+				{
+					name:       "get tags after remove",
+					method:     http.MethodGet,
+					path:       "/links/tags?link=" + url.QueryEscape(testLinkURL),
+					headers:    map[string]string{"Tg-Chat-Id": "1"},
+					wantStatus: http.StatusOK,
+					assertBody: func(t *testing.T, body []byte) {
+						response := parseListLinkTagsResponse(t, body)
+						require.Equal(t, int32(1), response.Size)
+						require.Equal(t, []string{"work"}, response.Tags)
+					},
+				},
+			},
+		},
 	}
 
 	for _, sc := range scenarios {
@@ -274,6 +332,15 @@ func newScrapperTestServer(t *testing.T) *httptest.Server {
 	listLinksQuery, err := query.NewListLinksHandler(repository)
 	require.NoError(t, err)
 
+	addLinkTagUseCase, err := command.NewAddLinkTagHandler(repository)
+	require.NoError(t, err)
+
+	removeLinkTagUseCase, err := command.NewRemoveLinkTagHandler(repository)
+	require.NoError(t, err)
+
+	listLinkTagsQuery, err := query.NewListLinkTagsHandler(repository)
+	require.NoError(t, err)
+
 	handler, err := httpin.NewHandler(
 		slog.New(slog.NewTextHandler(io.Discard, nil)),
 		registerChatUseCase,
@@ -281,6 +348,9 @@ func newScrapperTestServer(t *testing.T) *httptest.Server {
 		addLinkUseCase,
 		removeLinkUseCase,
 		listLinksQuery,
+		addLinkTagUseCase,
+		removeLinkTagUseCase,
+		listLinkTagsQuery,
 	)
 	require.NoError(t, err)
 
@@ -339,11 +409,25 @@ type linkResponse struct {
 	Tags []string `json:"tags"`
 }
 
+type listLinkTagsResponse struct {
+	Tags []string `json:"tags"`
+	Size int32    `json:"size"`
+}
+
 func parseListLinksResponse(t *testing.T, body []byte) listLinksResponse {
 	t.Helper()
 
 	var response listLinksResponse
-	require.NoError(t, json.Unmarshal(body, &response), fmt.Sprintf("body=%s", string(body)))
+	require.NoError(t, json.Unmarshal(body, &response), "body=%s", string(body))
+
+	return response
+}
+
+func parseListLinkTagsResponse(t *testing.T, body []byte) listLinkTagsResponse {
+	t.Helper()
+
+	var response listLinkTagsResponse
+	require.NoError(t, json.Unmarshal(body, &response), "body=%s", string(body))
 
 	return response
 }

@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/bot/command"
@@ -50,7 +51,7 @@ func (h *UnknownHandler) Handle(ctx context.Context, im telegram.IncomingMessage
 		Values: parseTrackValues(im.Text),
 	})
 	if err != nil {
-		return telegram.OutgoingMessage{}, err
+		return telegram.OutgoingMessage{}, fmt.Errorf("process track input: %w", err)
 	}
 
 	switch result.Status {

@@ -67,7 +67,11 @@ func (g *Gateway) Close() error {
 		return nil
 	}
 
-	return g.conn.Close()
+	if err := g.conn.Close(); err != nil {
+		return fmt.Errorf("close scrapper grpc conn: %w", err)
+	}
+
+	return nil
 }
 
 func (g *Gateway) Check(ctx context.Context) error {
@@ -245,7 +249,7 @@ func withTimeout(ctx context.Context, timeout time.Duration) (context.Context, c
 func wrapGRPCError(op string, err error) error {
 	st, ok := status.FromError(err)
 	if !ok {
-		return fmt.Errorf("%w: op=%s err=%v", ErrUnexpectedGRPCError, op, err)
+		return fmt.Errorf("%w: op=%s err=%w", ErrUnexpectedGRPCError, op, err)
 	}
 
 	apiCode := extractAPIErrorCode(st)

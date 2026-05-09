@@ -3,6 +3,7 @@ package query
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/ports"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
@@ -10,6 +11,12 @@ import (
 )
 
 var ErrLinksQuerierNil = errors.New("links querier is nil")
+
+type ListLinksQuery struct {
+	ChatID domain.ChatID
+	Offset int32
+	Limit  int32
+}
 
 type ListLinksResultItem struct {
 	ID   int64
@@ -23,7 +30,7 @@ type ListLinksResult struct {
 }
 
 type LinksQuerier interface {
-	ListLinks(ctx context.Context, chatID domain.ChatID) ([]ports.LinkRecord, error)
+	ListLinks(ctx context.Context, chatID domain.ChatID, offset, limit int32) ([]ports.LinkRecord, error)
 }
 
 type ListLinksHandler struct {
@@ -38,10 +45,10 @@ func NewListLinksHandler(querier LinksQuerier) (*ListLinksHandler, error) {
 	return &ListLinksHandler{querier: querier}, nil
 }
 
-func (h *ListLinksHandler) Handle(ctx context.Context, chatID domain.ChatID) (ListLinksResult, error) {
-	records, err := h.querier.ListLinks(ctx, chatID)
+func (h *ListLinksHandler) Handle(ctx context.Context, q ListLinksQuery) (ListLinksResult, error) {
+	records, err := h.querier.ListLinks(ctx, q.ChatID, q.Offset, q.Limit)
 	if err != nil {
-		return ListLinksResult{}, err
+		return ListLinksResult{}, fmt.Errorf("list links: %w", err)
 	}
 
 	links := make([]ListLinksResultItem, 0, len(records))

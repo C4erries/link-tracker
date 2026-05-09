@@ -68,7 +68,7 @@ func (r *Runner) Run(ctx context.Context) error {
 		)
 	})
 	if err != nil {
-		return fmt.Errorf("%w: %v", ErrCheckLinksScheduleJobCreate, err)
+		return fmt.Errorf("%w: %w", ErrCheckLinksScheduleJobCreate, err)
 	}
 
 	r.scheduler.StartAsync()
@@ -79,5 +79,9 @@ func (r *Runner) Run(ctx context.Context) error {
 	r.scheduler.Stop()
 	r.logger.Info("scheduler stopped")
 
-	return ctx.Err()
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return fmt.Errorf("scheduler stopped: %w", ctxErr)
+	}
+
+	return nil
 }

@@ -1,4 +1,35 @@
 services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-scrapper}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-scrapper}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+
+  migrate:
+    image: migrate/migrate:v4.19.1
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./migrations:/migrations
+    command: [
+      "-path", "/migrations",
+      "-database", "postgres://postgres:postgres@postgres:5432/scrapper?sslmode=disable",
+      "up"
+      ]
+    restart: "no"
+
   scrapper:
     image: link-tracker-scrapper:local
     build:
@@ -6,6 +37,9 @@ services:
       dockerfile: Dockerfile
       target: scrapper
     restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
     environment:
       APP_SCRAPPER_CONFIG_PATH: /app/configs/scrapper.yaml
       APP_SCRAPPER_HTTP_ADDR: :8081
@@ -19,6 +53,13 @@ services:
       APP_SCRAPPER_METADATA_GITHUB_BASE_URL: ${APP_SCRAPPER_METADATA_GITHUB_BASE_URL:-}
       APP_SCRAPPER_METADATA_GITHUB_TOKEN: ${APP_SCRAPPER_METADATA_GITHUB_TOKEN:-}
       APP_SCRAPPER_METADATA_STACKOVERFLOW_BASE_URL: ${APP_SCRAPPER_METADATA_STACKOVERFLOW_BASE_URL:-}
+      APP_SCRAPPER_DB_ACCESS_TYPE: ${APP_SCRAPPER_DB_ACCESS_TYPE:-sql}
+      APP_SCRAPPER_DB_POSTGRES_HOST: ${APP_SCRAPPER_DB_POSTGRES_HOST:-postgres}
+      APP_SCRAPPER_DB_POSTGRES_PORT: ${APP_SCRAPPER_DB_POSTGRES_PORT:-5432}
+      APP_SCRAPPER_DB_POSTGRES_DATABASE: ${APP_SCRAPPER_DB_POSTGRES_DATABASE:-scrapper}
+      APP_SCRAPPER_DB_POSTGRES_USER: ${APP_SCRAPPER_DB_POSTGRES_USER:-postgres}
+      APP_SCRAPPER_DB_POSTGRES_PASSWORD: ${APP_SCRAPPER_DB_POSTGRES_PASSWORD:-postgres}
+      APP_SCRAPPER_DB_POSTGRES_SSL_MODE: ${APP_SCRAPPER_DB_POSTGRES_SSL_MODE:-disable}
     ports:
       - "${SCRAPPER_PORT:-9081}:8081"
       - "${SCRAPPER_GRPC_PORT:-9091}:8091"
@@ -45,3 +86,6 @@ services:
     ports:
       - "${BOT_PORT:-9080}:8080"
       - "${BOT_GRPC_PORT:-9090}:8090"
+
+volumes:
+  postgres_data:

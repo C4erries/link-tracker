@@ -2,6 +2,7 @@ package command
 
 import (
 	"context"
+	"fmt"
 
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/ports"
@@ -25,5 +26,9 @@ func NewRegisterChatHandler(repository ports.Repository) (*RegisterChatHandler, 
 }
 
 func (h *RegisterChatHandler) Handle(ctx context.Context, cmd RegisterChatCommand) error {
-	return h.repository.RegisterChat(ctx, cmd.ChatID)
+	if err := h.repository.RegisterChat(ctx, cmd.ChatID); err != nil {
+		return fmt.Errorf("register chat: %w", err)
+	}
+
+	return nil
 }

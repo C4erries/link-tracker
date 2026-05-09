@@ -25,13 +25,15 @@ type HTTPClient interface {
 	Do(req *nethttp.Request) (*nethttp.Response, error)
 }
 
+const defaultHTTPTimeout = 5 * time.Second
+
 type Sender struct {
 	client ClientWithResponsesInterface
 }
 
 func NewSender(baseURL string, timeout time.Duration) (*Sender, error) {
 	if timeout <= 0 {
-		timeout = 5 * time.Second
+		timeout = defaultHTTPTimeout
 	}
 
 	return NewSenderWithHTTPClient(baseURL, &nethttp.Client{Timeout: timeout})
@@ -101,7 +103,7 @@ func normalizeBaseURL(baseURL string) (string, error) {
 
 	parsed, err := url.ParseRequestURI(baseURL)
 	if err != nil {
-		return "", fmt.Errorf("%w: %v", ErrBaseURLInvalid, err)
+		return "", fmt.Errorf("%w: %w", ErrBaseURLInvalid, err)
 	}
 
 	if parsed.Scheme == "" || parsed.Host == "" {
