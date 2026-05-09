@@ -25,7 +25,7 @@ func defaultReliability() reliability.Config {
 		CircuitBreaker: reliability.CircuitBreakerConfig{
 			Enabled:              config.DefaultReliabilityCBEnabled,
 			Name:                 config.DefaultReliabilityCBName,
-			SlidingWindowSize:    config.DefaultReliabilityCBSlidingWindowSize,
+			SlidingWindowMs:      config.DefaultReliabilityCBSlidingWindowMs,
 			MinimumCalls:         config.DefaultReliabilityCBMinimumCalls,
 			FailureRateThreshold: config.DefaultReliabilityCBFailureRate,
 			OpenStateTimeoutMs:   config.DefaultReliabilityCBOpenStateTimeoutMs,

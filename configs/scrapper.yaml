@@ -83,7 +83,7 @@ reliability:
   circuit_breaker:
     enabled: true
     name: "scrapper"
-    sliding_window_size: 20000
+    sliding_window_ms: 20000
     minimum_calls: 10
     failure_rate_threshold: 0.5
     open_state_timeout_ms: 10000

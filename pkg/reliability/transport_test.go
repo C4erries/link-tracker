@@ -162,8 +162,57 @@ func TestTransport_RetryConstantDelay(t *testing.T) {
 	}
 }
 
+func TestTransport_RetryExponentialBackoff(t *testing.T) {
+	var (
+		hits   atomic.Int32
+		stamps = make(chan time.Time, 4)
+	)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		stamps <- time.Now()
+		hits.Add(1)
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	defer server.Close()
+
+	cfg := baseConfig()
+	cfg.Retry.Attempts = 4
+	cfg.Retry.DelayMs = 50
+	cfg.Retry.Backoff = reliability.BackoffExponential
+	cfg.Retry.MaxDelayMs = 10_000
+	client, err := reliability.NewHTTPClient(cfg, nil)
+	require.NoError(t, err)
+
+	resp, err := mustGet(t, client, server.URL)
+	if resp != nil {
+		_, _ = io.Copy(io.Discard, resp.Body)
+		_ = resp.Body.Close()
+	}
+	require.Error(t, err)
+	require.Equal(t, int32(4), hits.Load())
+
+	close(stamps)
+	got := make([]time.Time, 0, 4)
+	for s := range stamps {
+		got = append(got, s)
+	}
+	require.Len(t, got, 4)
+
+	gaps := make([]time.Duration, 0, 3)
+	for i := 1; i < len(got); i++ {
+		gaps = append(gaps, got[i].Sub(got[i-1]))
+	}
+
+	// Каждый следующий интервал должен быть строго больше предыдущего —
+	// это и отличает exponential от constant.
+	for i := 1; i < len(gaps); i++ {
+		require.Greater(t, gaps[i], gaps[i-1],
+			"exponential backoff: gap[%d]=%s must exceed gap[%d]=%s", i, gaps[i], i-1, gaps[i-1])
+	}
+}
+
 // TC-4.1 Переход в OPEN
 func TestTransport_CircuitBreakerOpens(t *testing.T) {
+	t.Parallel()
 	var hits atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		hits.Add(1)
@@ -176,7 +225,7 @@ func TestTransport_CircuitBreakerOpens(t *testing.T) {
 	cfg.CircuitBreaker = reliability.CircuitBreakerConfig{
 		Enabled:              true,
 		Name:                 "test-cb-open",
-		SlidingWindowSize:    1000,
+		SlidingWindowMs:      1000,
 		MinimumCalls:         5,
 		FailureRateThreshold: 0.5,
 		OpenStateTimeoutMs:   2000,
@@ -202,6 +251,7 @@ func TestTransport_CircuitBreakerOpens(t *testing.T) {
 
 // TC-4.2 HALF-OPEN → CLOSED состояние
 func TestTransport_CircuitBreakerHalfOpenToClosed(t *testing.T) {
+	t.Parallel()
 	var fail atomic.Bool
 	fail.Store(true)
 	var hits atomic.Int32
@@ -220,7 +270,7 @@ func TestTransport_CircuitBreakerHalfOpenToClosed(t *testing.T) {
 	cfg.CircuitBreaker = reliability.CircuitBreakerConfig{
 		Enabled:              true,
 		Name:                 "test-cb-half-open-closed",
-		SlidingWindowSize:    1000,
+		SlidingWindowMs:      1000,
 		MinimumCalls:         3,
 		FailureRateThreshold: 0.5,
 		OpenStateTimeoutMs:   200,
@@ -258,6 +308,7 @@ func TestTransport_CircuitBreakerHalfOpenToClosed(t *testing.T) {
 
 // TC-4.3 HALF-OPEN состояние
 func TestTransport_CircuitBreakerHalfOpenToOpen(t *testing.T) {
+	t.Parallel()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusInternalServerError)
 	}))
@@ -268,7 +319,7 @@ func TestTransport_CircuitBreakerHalfOpenToOpen(t *testing.T) {
 	cfg.CircuitBreaker = reliability.CircuitBreakerConfig{
 		Enabled:              true,
 		Name:                 "test-cb-half-open-open",
-		SlidingWindowSize:    1000,
+		SlidingWindowMs:      1000,
 		MinimumCalls:         3,
 		FailureRateThreshold: 0.5,
 		OpenStateTimeoutMs:   150,

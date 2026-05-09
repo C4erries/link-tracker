@@ -15,7 +15,7 @@ const (
 	DefaultReliabilityRetryMaxDelayMs      = 2000
 	DefaultReliabilityCBEnabled            = true
 	DefaultReliabilityCBName               = "scrapper"
-	DefaultReliabilityCBSlidingWindowSize  = 20_000
+	DefaultReliabilityCBSlidingWindowMs    = 20_000
 	DefaultReliabilityCBMinimumCalls       = 10
 	DefaultReliabilityCBFailureRate        = 0.5
 	DefaultReliabilityCBOpenStateTimeoutMs = 10_000

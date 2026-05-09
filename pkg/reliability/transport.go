@@ -77,12 +77,7 @@ func (rt *retryRT) RoundTrip(req *http.Request) (*http.Response, error) {
 		retry.MaxDelay(time.Duration(rt.cfg.MaxDelayMs)*time.Millisecond),
 		retry.LastErrorOnly(rt.cfg.LastErrorOnly),
 		retry.RetryIf(func(err error) bool {
-			if errors.Is(err, context.Canceled) ||
-				errors.Is(err, gobreaker.ErrTooManyRequests) ||
-				errors.Is(err, gobreaker.ErrOpenState) {
-				return false
-			}
-			return true
+			return !errors.Is(err, context.Canceled)
 		}),
 	)
 
@@ -141,7 +136,7 @@ func newBreaker(cfg CircuitBreakerConfig) *gobreaker.CircuitBreaker[*http.Respon
 	settings := gobreaker.Settings{
 		Name:        cfg.Name,
 		MaxRequests: cfg.HalfOpenMaxCalls,
-		Interval:    time.Duration(cfg.SlidingWindowSize) * time.Millisecond,
+		Interval:    time.Duration(cfg.SlidingWindowMs) * time.Millisecond,
 		Timeout:     time.Duration(cfg.OpenStateTimeoutMs) * time.Millisecond,
 		ReadyToTrip: func(counts gobreaker.Counts) bool {
 			if counts.Requests < cfg.MinimumCalls {

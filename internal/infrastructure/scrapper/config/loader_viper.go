@@ -70,7 +70,7 @@ var scrapperConfigKeys = []string{
 	"reliability.retry.retryable_statuses",
 	"reliability.circuit_breaker.enabled",
 	"reliability.circuit_breaker.name",
-	"reliability.circuit_breaker.sliding_window_size",
+	"reliability.circuit_breaker.sliding_window_ms",
 	"reliability.circuit_breaker.minimum_calls",
 	"reliability.circuit_breaker.failure_rate_threshold",
 	"reliability.circuit_breaker.open_state_timeout_ms",
@@ -142,7 +142,7 @@ func setReliabilityDefaults(v *viper.Viper) {
 	v.SetDefault("reliability.retry.retryable_statuses", DefaultReliabilityRetryStatuses())
 	v.SetDefault("reliability.circuit_breaker.enabled", DefaultReliabilityCBEnabled)
 	v.SetDefault("reliability.circuit_breaker.name", DefaultReliabilityCBName)
-	v.SetDefault("reliability.circuit_breaker.sliding_window_size", DefaultReliabilityCBSlidingWindowSize)
+	v.SetDefault("reliability.circuit_breaker.sliding_window_ms", DefaultReliabilityCBSlidingWindowMs)
 	v.SetDefault("reliability.circuit_breaker.minimum_calls", DefaultReliabilityCBMinimumCalls)
 	v.SetDefault("reliability.circuit_breaker.failure_rate_threshold", DefaultReliabilityCBFailureRate)
 	v.SetDefault("reliability.circuit_breaker.open_state_timeout_ms", DefaultReliabilityCBOpenStateTimeoutMs)

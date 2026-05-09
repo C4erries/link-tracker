@@ -28,7 +28,7 @@ const (
 type CircuitBreakerConfig struct {
 	Enabled              bool    `mapstructure:"enabled"`
 	Name                 string  `mapstructure:"name"`
-	SlidingWindowSize    uint    `mapstructure:"sliding_window_size"`
+	SlidingWindowMs      uint    `mapstructure:"sliding_window_ms"`
 	MinimumCalls         uint32  `mapstructure:"minimum_calls"`
 	FailureRateThreshold float64 `mapstructure:"failure_rate_threshold"`
 	OpenStateTimeoutMs   int     `mapstructure:"open_state_timeout_ms"`
@@ -76,8 +76,8 @@ func (c CircuitBreakerConfig) Validate() error {
 	if c.Name == "" {
 		return errors.New("name must be set when enabled")
 	}
-	if c.SlidingWindowSize == 0 {
-		return errors.New("sliding_window_size must be > 0")
+	if c.SlidingWindowMs == 0 {
+		return errors.New("sliding_window_ms must be > 0")
 	}
 	if c.OpenStateTimeoutMs <= 0 {
 		return errors.New("open_state_timeout_ms must be > 0")
