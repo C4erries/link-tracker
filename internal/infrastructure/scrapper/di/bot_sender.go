@@ -10,6 +10,7 @@ import (
 	botgrpc "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/scrapper/out/bot/grpc"
 	bothttp "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/scrapper/out/bot/http"
 	botkafka "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/scrapper/out/bot/kafka"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/reliability"
 )
 
 type botSenderDependencies struct {
@@ -22,7 +23,12 @@ func newBotSenderDependencies(cfg *config.Config, repository scrapperRepository)
 
 	switch cfg.Bot.Notifications.Transport {
 	case config.TransportHTTP:
-		httpSender, err := bothttp.NewSender(cfg.Bot.Notifications.HTTP.BaseURL, timeout)
+		httpClient, err := reliability.NewHTTPClient(cfg.Reliability, nil)
+		if err != nil {
+			return botSenderDependencies{}, fmt.Errorf("create bot reliability http client: %w", err)
+		}
+
+		httpSender, err := bothttp.NewSenderWithHTTPClient(cfg.Bot.Notifications.HTTP.BaseURL, httpClient)
 		if err != nil {
 			return botSenderDependencies{}, fmt.Errorf("create bot http sender: %w", err)
 		}
@@ -41,7 +47,7 @@ func newBotSenderDependencies(cfg *config.Config, repository scrapperRepository)
 			},
 		}, nil
 	case config.TransportKafka:
-		if err := checkSchemaRegistryDependency(&cfg.Bot.Notifications.Kafka); err != nil {
+		if err := checkSchemaRegistryDependency(&cfg.Bot.Notifications.Kafka, cfg.Reliability); err != nil {
 			return botSenderDependencies{}, fmt.Errorf("check schema registry dependency: %w", err)
 		}
 

@@ -4,6 +4,12 @@ telegram:
   poll_timeout_sec: 60
 http:
   addr: ":8080"
+  rate_limit:
+    enabled: true
+    rps: 50
+    burst: 100
+    per_ip_ttl_sec: 600
+    trust_forwarded_for: false
 grpc:
   addr: ":8090"
 scrapper:
@@ -33,3 +39,19 @@ notifications:
     max_backoff_ms: 2000
     dlq_topic: "link.updates.dlq"
     schema_registry_url: "http://localhost:8085"
+reliability:
+  timeout_ms: 3000
+  retry:
+    attempts: 3
+    delay_ms: 200
+    backoff: "constant"
+    max_delay_ms: 2000
+    retryable_statuses: [429, 502, 503, 504]
+  circuit_breaker:
+    enabled: true
+    name: "bot"
+    sliding_window_size: 20000
+    minimum_calls: 10
+    failure_rate_threshold: 0.5
+    open_state_timeout_ms: 10000
+    half_open_max_calls: 3

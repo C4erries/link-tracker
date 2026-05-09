@@ -91,7 +91,7 @@ func newOutboxRunner(
 		return nil, nil, errors.New("outbox notifications require outbox-capable repository")
 	}
 
-	if err := checkSchemaRegistryDependency(&cfg.Bot.Notifications.Kafka); err != nil {
+	if err := checkSchemaRegistryDependency(&cfg.Bot.Notifications.Kafka, cfg.Reliability); err != nil {
 		return nil, nil, fmt.Errorf("check schema registry dependency: %w", err)
 	}
 

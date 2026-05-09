@@ -9,6 +9,7 @@ import (
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/bot/config"
 	scrappergrpc "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/bot/out/scrapper/grpc"
 	scrapperhttp "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/bot/out/scrapper/http"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/reliability"
 )
 
 type scrapperDependencies struct {
@@ -19,16 +20,19 @@ type scrapperDependencies struct {
 }
 
 func newScrapperDependencies(cfg *config.Config) (scrapperDependencies, error) {
-	timeout := time.Duration(cfg.Scrapper.TimeoutSec) * time.Second
-
 	switch cfg.Scrapper.Transport {
 	case config.TransportHTTP:
-		httpGateway, err := scrapperhttp.NewGateway(cfg.Scrapper.HTTP.BaseURL, timeout)
+		httpClient, err := reliability.NewHTTPClient(cfg.Reliability, nil)
+		if err != nil {
+			return scrapperDependencies{}, fmt.Errorf("create scrapper reliability http client: %w", err)
+		}
+
+		httpGateway, err := scrapperhttp.NewGatewayWithHTTPClient(cfg.Scrapper.HTTP.BaseURL, httpClient)
 		if err != nil {
 			return scrapperDependencies{}, fmt.Errorf("create scrapper http client: %w", err)
 		}
 
-		healthChecker, err := scrapperhttp.NewHealthChecker(cfg.Scrapper.HTTP.BaseURL, timeout)
+		healthChecker, err := scrapperhttp.NewHealthCheckerWithHTTPClient(cfg.Scrapper.HTTP.BaseURL, httpClient)
 		if err != nil {
 			return scrapperDependencies{}, fmt.Errorf("create scrapper http health checker: %w", err)
 		}
@@ -39,7 +43,10 @@ func newScrapperDependencies(cfg *config.Config) (scrapperDependencies, error) {
 			readinessChecker:         healthChecker,
 		}, nil
 	case config.TransportGRPC:
-		grpcGateway, err := scrappergrpc.NewGateway(cfg.Scrapper.GRPC.Target, timeout)
+		grpcGateway, err := scrappergrpc.NewGateway(
+			cfg.Scrapper.GRPC.Target,
+			time.Duration(cfg.Scrapper.TimeoutSec)*time.Second,
+		)
 		if err != nil {
 			return scrapperDependencies{}, fmt.Errorf("create scrapper grpc client: %w", err)
 		}

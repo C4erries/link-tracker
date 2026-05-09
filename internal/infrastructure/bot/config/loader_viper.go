@@ -35,6 +35,24 @@ var botConfigKeys = []string{
 	"notifications.kafka.max_backoff_ms",
 	"notifications.kafka.dlq_topic",
 	"notifications.kafka.schema_registry_url",
+	"http.rate_limit.enabled",
+	"http.rate_limit.rps",
+	"http.rate_limit.burst",
+	"http.rate_limit.per_ip_ttl_sec",
+	"http.rate_limit.trust_forwarded_for",
+	"reliability.timeout_ms",
+	"reliability.retry.attempts",
+	"reliability.retry.delay_ms",
+	"reliability.retry.backoff",
+	"reliability.retry.max_delay_ms",
+	"reliability.retry.retryable_statuses",
+	"reliability.circuit_breaker.enabled",
+	"reliability.circuit_breaker.name",
+	"reliability.circuit_breaker.sliding_window_size",
+	"reliability.circuit_breaker.minimum_calls",
+	"reliability.circuit_breaker.failure_rate_threshold",
+	"reliability.circuit_breaker.open_state_timeout_ms",
+	"reliability.circuit_breaker.half_open_max_calls",
 }
 
 func loadWithViper() (Config, error) {
@@ -78,6 +96,32 @@ func setBotDefaults(v *viper.Viper) {
 	v.SetDefault("notifications.kafka.max_backoff_ms", DefaultNotificationsKafkaMaxBackoffMs)
 	v.SetDefault("notifications.kafka.dlq_topic", DefaultNotificationsKafkaDLQTopic)
 	v.SetDefault("notifications.kafka.schema_registry_url", DefaultNotificationsKafkaSchemaRegistryURL)
+	setReliabilityDefaults(v)
+	setRateLimitDefaults(v)
+}
+
+func setReliabilityDefaults(v *viper.Viper) {
+	v.SetDefault("reliability.timeout_ms", DefaultReliabilityTimeoutMs)
+	v.SetDefault("reliability.retry.attempts", DefaultReliabilityRetryAttempts)
+	v.SetDefault("reliability.retry.delay_ms", DefaultReliabilityRetryDelayMs)
+	v.SetDefault("reliability.retry.backoff", DefaultReliabilityRetryBackoff)
+	v.SetDefault("reliability.retry.max_delay_ms", DefaultReliabilityRetryMaxDelayMs)
+	v.SetDefault("reliability.retry.retryable_statuses", DefaultReliabilityRetryStatuses())
+	v.SetDefault("reliability.circuit_breaker.enabled", DefaultReliabilityCBEnabled)
+	v.SetDefault("reliability.circuit_breaker.name", DefaultReliabilityCBName)
+	v.SetDefault("reliability.circuit_breaker.sliding_window_size", DefaultReliabilityCBSlidingWindowSize)
+	v.SetDefault("reliability.circuit_breaker.minimum_calls", DefaultReliabilityCBMinimumCalls)
+	v.SetDefault("reliability.circuit_breaker.failure_rate_threshold", DefaultReliabilityCBFailureRate)
+	v.SetDefault("reliability.circuit_breaker.open_state_timeout_ms", DefaultReliabilityCBOpenStateTimeoutMs)
+	v.SetDefault("reliability.circuit_breaker.half_open_max_calls", DefaultReliabilityCBHalfOpenMaxCalls)
+}
+
+func setRateLimitDefaults(v *viper.Viper) {
+	v.SetDefault("http.rate_limit.enabled", DefaultRateLimitEnabled)
+	v.SetDefault("http.rate_limit.rps", DefaultRateLimitRPS)
+	v.SetDefault("http.rate_limit.burst", DefaultRateLimitBurst)
+	v.SetDefault("http.rate_limit.per_ip_ttl_sec", DefaultRateLimitPerIPTTLSec)
+	v.SetDefault("http.rate_limit.trust_forwarded_for", DefaultRateLimitTrustForwardedFor)
 }
 
 func setBotEnvBindings(v *viper.Viper) {

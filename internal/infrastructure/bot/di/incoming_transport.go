@@ -16,6 +16,8 @@ import (
 	kafkain "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/bot/in/kafka"
 	contractsavro "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/contracts/avro"
 	appruntime "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/runtime"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/reliability"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/reliability/ratelimit"
 )
 
 const httpReadHeaderTimeout = 5 * time.Second
@@ -70,10 +72,15 @@ func newIncomingHTTPTransport(
 		return incomingTransport{}, fmt.Errorf("register health route: %w", err)
 	}
 
+	rootHandler, err := wrapWithRateLimit(mux, &cfg.HTTP.RateLimit)
+	if err != nil {
+		return incomingTransport{}, fmt.Errorf("wrap with rate limit: %w", err)
+	}
+
 	return incomingTransport{
 		httpServer: &nethttp.Server{
 			Addr:              cfg.HTTP.Addr,
-			Handler:           mux,
+			Handler:           rootHandler,
 			ReadHeaderTimeout: httpReadHeaderTimeout,
 		},
 	}, nil
@@ -98,10 +105,15 @@ func newIncomingGRPCTransport(
 		return incomingTransport{}, fmt.Errorf("register health route: %w", err)
 	}
 
+	rootHandler, err := wrapWithRateLimit(healthMux, &cfg.HTTP.RateLimit)
+	if err != nil {
+		return incomingTransport{}, fmt.Errorf("wrap with rate limit: %w", err)
+	}
+
 	return incomingTransport{
 		httpServer: &nethttp.Server{
 			Addr:              cfg.HTTP.Addr,
-			Handler:           healthMux,
+			Handler:           rootHandler,
 			ReadHeaderTimeout: httpReadHeaderTimeout,
 		},
 		grpcServer: grpcServer,
@@ -117,6 +129,7 @@ func newIncomingKafkaTransport(
 	if err := checkSchemaRegistryDependency(
 		cfg.Notifications.Kafka.SchemaRegistryURL,
 		cfg.Notifications.Kafka.DialTimeoutSec,
+		cfg.Reliability,
 	); err != nil {
 		return incomingTransport{}, fmt.Errorf("check schema registry dependency: %w", err)
 	}
@@ -135,10 +148,15 @@ func newIncomingKafkaTransport(
 		return incomingTransport{}, fmt.Errorf("register health route: %w", err)
 	}
 
+	rootHandler, err := wrapWithRateLimit(healthMux, &cfg.HTTP.RateLimit)
+	if err != nil {
+		return incomingTransport{}, fmt.Errorf("wrap with rate limit: %w", err)
+	}
+
 	return incomingTransport{
 		httpServer: &nethttp.Server{
 			Addr:              cfg.HTTP.Addr,
-			Handler:           healthMux,
+			Handler:           rootHandler,
 			ReadHeaderTimeout: httpReadHeaderTimeout,
 		},
 		run:     kafkaConsumer.Run,
@@ -146,10 +164,33 @@ func newIncomingKafkaTransport(
 	}, nil
 }
 
-func checkSchemaRegistryDependency(rawURL string, timeoutSec int) error {
+func wrapWithRateLimit(next nethttp.Handler, cfg *config.RateLimitConfig) (nethttp.Handler, error) {
+	if cfg == nil || !cfg.Enabled {
+		return next, nil
+	}
+
+	mw, err := ratelimit.New(context.Background(), ratelimit.Config{
+		RPS:               cfg.RPS,
+		Burst:             cfg.Burst,
+		PerIPTTL:          time.Duration(cfg.PerIPTTLSec) * time.Second,
+		TrustForwardedFor: cfg.TrustForwardedFor,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("init rate limit middleware: %w", err)
+	}
+
+	return mw.Handler(next), nil
+}
+
+func checkSchemaRegistryDependency(rawURL string, timeoutSec int, relCfg reliability.Config) error {
 	timeout := time.Duration(timeoutSec) * time.Second
 
-	checker, err := contractsavro.NewSchemaRegistryClient(rawURL, timeout)
+	httpClient, err := reliability.NewHTTPClient(relCfg, nil)
+	if err != nil {
+		return fmt.Errorf("create schema registry reliability http client: %w", err)
+	}
+
+	checker, err := contractsavro.NewSchemaRegistryClientWithHTTPClient(rawURL, httpClient)
 	if err != nil {
 		return fmt.Errorf("create schema registry client: %w", err)
 	}

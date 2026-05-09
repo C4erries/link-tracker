@@ -9,7 +9,40 @@ import (
 	"github.com/stretchr/testify/require"
 
 	config "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/bot/config"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/reliability"
 )
+
+func defaultReliability() reliability.Config {
+	return reliability.Config{
+		TimeoutMs: config.DefaultReliabilityTimeoutMs,
+		Retry: reliability.RetryConfig{
+			Attempts:          config.DefaultReliabilityRetryAttempts,
+			DelayMs:           config.DefaultReliabilityRetryDelayMs,
+			Backoff:           config.DefaultReliabilityRetryBackoff,
+			MaxDelayMs:        config.DefaultReliabilityRetryMaxDelayMs,
+			RetryableStatuses: config.DefaultReliabilityRetryStatuses(),
+		},
+		CircuitBreaker: reliability.CircuitBreakerConfig{
+			Enabled:              config.DefaultReliabilityCBEnabled,
+			Name:                 config.DefaultReliabilityCBName,
+			SlidingWindowSize:    config.DefaultReliabilityCBSlidingWindowSize,
+			MinimumCalls:         config.DefaultReliabilityCBMinimumCalls,
+			FailureRateThreshold: config.DefaultReliabilityCBFailureRate,
+			OpenStateTimeoutMs:   config.DefaultReliabilityCBOpenStateTimeoutMs,
+			HalfOpenMaxCalls:     config.DefaultReliabilityCBHalfOpenMaxCalls,
+		},
+	}
+}
+
+func defaultRateLimit() config.RateLimitConfig {
+	return config.RateLimitConfig{
+		Enabled:           config.DefaultRateLimitEnabled,
+		RPS:               config.DefaultRateLimitRPS,
+		Burst:             config.DefaultRateLimitBurst,
+		PerIPTTLSec:       config.DefaultRateLimitPerIPTTLSec,
+		TrustForwardedFor: config.DefaultRateLimitTrustForwardedFor,
+	}
+}
 
 func TestLoad(t *testing.T) {
 	t.Run("telegram token is required", func(t *testing.T) {
@@ -35,7 +68,8 @@ func TestLoad(t *testing.T) {
 				PollTimeoutSec: config.DefaultPollTimeoutSec,
 			},
 			HTTP: config.HTTPConfig{
-				Addr: config.DefaultHTTPAddr,
+				Addr:      config.DefaultHTTPAddr,
+				RateLimit: defaultRateLimit(),
 			},
 			GRPC: config.GRPCConfig{
 				Addr: config.DefaultGRPCAddr,
@@ -50,6 +84,7 @@ func TestLoad(t *testing.T) {
 					Target: config.DefaultScrapperGRPCTarget,
 				},
 			},
+			Reliability: defaultReliability(),
 			Storage: config.StorageConfig{
 				Session: config.SessionStorageConfig{
 					TTL:     config.DefaultSessionTTL,
@@ -106,7 +141,8 @@ http:
 				PollTimeoutSec: 12,
 			},
 			HTTP: config.HTTPConfig{
-				Addr: ":9100",
+				Addr:      ":9100",
+				RateLimit: defaultRateLimit(),
 			},
 			GRPC: config.GRPCConfig{
 				Addr: config.DefaultGRPCAddr,
@@ -143,6 +179,7 @@ http:
 					SchemaRegistryURL: config.DefaultNotificationsKafkaSchemaRegistryURL,
 				},
 			},
+			Reliability: defaultReliability(),
 		}, got)
 	})
 

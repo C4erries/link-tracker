@@ -38,6 +38,17 @@ type SchemaRegistryClient struct {
 }
 
 func NewSchemaRegistryClient(rawURL string, timeout time.Duration) (*SchemaRegistryClient, error) {
+	if timeout <= 0 {
+		timeout = defaultSchemaRegistryTimeout
+	}
+
+	return NewSchemaRegistryClientWithHTTPClient(rawURL, &http.Client{Timeout: timeout})
+}
+
+// NewSchemaRegistryClientWithHTTPClient builds the client with a caller-provided
+// *http.Client. This allows wrapping the transport with reliability primitives
+// (timeout, retry, circuit breaker).
+func NewSchemaRegistryClientWithHTTPClient(rawURL string, httpClient *http.Client) (*SchemaRegistryClient, error) {
 	baseURL := strings.TrimSpace(rawURL)
 	if baseURL == "" {
 		return nil, ErrSchemaRegistryURLRequired
@@ -48,15 +59,13 @@ func NewSchemaRegistryClient(rawURL string, timeout time.Duration) (*SchemaRegis
 		return nil, fmt.Errorf("invalid schema registry url %q", baseURL)
 	}
 
-	if timeout <= 0 {
-		timeout = defaultSchemaRegistryTimeout
+	if httpClient == nil {
+		httpClient = &http.Client{Timeout: defaultSchemaRegistryTimeout}
 	}
 
 	return &SchemaRegistryClient{
-		baseURL: strings.TrimRight(baseURL, "/"),
-		httpClient: &http.Client{
-			Timeout: timeout,
-		},
+		baseURL:           strings.TrimRight(baseURL, "/"),
+		httpClient:        httpClient,
 		schemaIDBySubject: make(map[string]uint32),
 		codecByID:         make(map[uint32]*goavro.Codec),
 	}, nil

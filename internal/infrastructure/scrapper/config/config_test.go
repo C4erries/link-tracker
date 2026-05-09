@@ -9,7 +9,40 @@ import (
 	"github.com/stretchr/testify/require"
 
 	config "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/scrapper/config"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/reliability"
 )
+
+func defaultReliability() reliability.Config {
+	return reliability.Config{
+		TimeoutMs: config.DefaultReliabilityTimeoutMs,
+		Retry: reliability.RetryConfig{
+			Attempts:          config.DefaultReliabilityRetryAttempts,
+			DelayMs:           config.DefaultReliabilityRetryDelayMs,
+			Backoff:           config.DefaultReliabilityRetryBackoff,
+			MaxDelayMs:        config.DefaultReliabilityRetryMaxDelayMs,
+			RetryableStatuses: config.DefaultReliabilityRetryStatuses(),
+		},
+		CircuitBreaker: reliability.CircuitBreakerConfig{
+			Enabled:              config.DefaultReliabilityCBEnabled,
+			Name:                 config.DefaultReliabilityCBName,
+			SlidingWindowSize:    config.DefaultReliabilityCBSlidingWindowSize,
+			MinimumCalls:         config.DefaultReliabilityCBMinimumCalls,
+			FailureRateThreshold: config.DefaultReliabilityCBFailureRate,
+			OpenStateTimeoutMs:   config.DefaultReliabilityCBOpenStateTimeoutMs,
+			HalfOpenMaxCalls:     config.DefaultReliabilityCBHalfOpenMaxCalls,
+		},
+	}
+}
+
+func defaultRateLimit() config.RateLimitConfig {
+	return config.RateLimitConfig{
+		Enabled:           config.DefaultRateLimitEnabled,
+		RPS:               config.DefaultRateLimitRPS,
+		Burst:             config.DefaultRateLimitBurst,
+		PerIPTTLSec:       config.DefaultRateLimitPerIPTTLSec,
+		TrustForwardedFor: config.DefaultRateLimitTrustForwardedFor,
+	}
+}
 
 func TestLoad(t *testing.T) {
 	t.Run("loads defaults when file is missing", func(t *testing.T) {
@@ -23,7 +56,8 @@ func TestLoad(t *testing.T) {
 				Transport: config.DefaultAPITransport,
 			},
 			HTTP: config.HTTPConfig{
-				Addr: config.DefaultHTTPAddr,
+				Addr:      config.DefaultHTTPAddr,
+				RateLimit: defaultRateLimit(),
 			},
 			GRPC: config.GRPCConfig{
 				Addr: config.DefaultGRPCAddr,
@@ -77,6 +111,7 @@ func TestLoad(t *testing.T) {
 					SSLMode: config.DefaultPostgresSSLMode,
 				},
 			},
+			Reliability: defaultReliability(),
 		}, got)
 	})
 
@@ -126,7 +161,8 @@ scheduler:
 				Transport: config.TransportGRPC,
 			},
 			HTTP: config.HTTPConfig{
-				Addr: ":9101",
+				Addr:      ":9101",
+				RateLimit: defaultRateLimit(),
 			},
 			GRPC: config.GRPCConfig{
 				Addr: config.DefaultGRPCAddr,
@@ -186,6 +222,7 @@ scheduler:
 					SSLMode: config.DefaultPostgresSSLMode,
 				},
 			},
+			Reliability: defaultReliability(),
 		}, got)
 	})
 

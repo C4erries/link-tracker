@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/reliability"
 )
 
 const (
@@ -49,6 +51,7 @@ type Config struct {
 	Scrapper      ScrapperConfig      `mapstructure:"scrapper"`
 	Storage       StorageConfig       `mapstructure:"storage"`
 	Notifications NotificationsConfig `mapstructure:"notifications"`
+	Reliability   reliability.Config  `mapstructure:"reliability"`
 }
 
 type StorageConfig struct {
@@ -67,7 +70,8 @@ type TelegramConfig struct {
 }
 
 type HTTPConfig struct {
-	Addr string `mapstructure:"addr"`
+	Addr      string          `mapstructure:"addr"`
+	RateLimit RateLimitConfig `mapstructure:"rate_limit"`
 }
 
 type GRPCConfig struct {
@@ -170,6 +174,14 @@ func (c *Config) validate() error {
 	}
 
 	if err := c.validateNotifications(); err != nil {
+		return err
+	}
+
+	if err := c.Reliability.Validate(); err != nil {
+		return fmt.Errorf("reliability: %w", err)
+	}
+
+	if err := c.HTTP.RateLimit.Validate(); err != nil {
 		return err
 	}
 

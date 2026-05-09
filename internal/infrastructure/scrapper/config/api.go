@@ -24,7 +24,8 @@ type APIConfig struct {
 }
 
 type HTTPConfig struct {
-	Addr string `mapstructure:"addr"`
+	Addr      string          `mapstructure:"addr"`
+	RateLimit RateLimitConfig `mapstructure:"rate_limit"`
 }
 
 type GRPCConfig struct {

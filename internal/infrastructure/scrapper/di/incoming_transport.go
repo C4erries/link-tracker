@@ -1,6 +1,7 @@
 package di
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 	nethttp "net/http"
@@ -13,6 +14,7 @@ import (
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/scrapper/config"
 	grpcin "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/scrapper/in/grpc"
 	httpin "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/scrapper/in/http"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/reliability/ratelimit"
 )
 
 const httpReadHeaderTimeout = 5 * time.Second
@@ -70,13 +72,36 @@ func newScrapperHTTPTransport(
 		return scrapperIncomingTransport{}, fmt.Errorf("register health route: %w", err)
 	}
 
+	rootHandler, err := wrapWithRateLimit(mux, &cfg.HTTP.RateLimit)
+	if err != nil {
+		return scrapperIncomingTransport{}, fmt.Errorf("wrap with rate limit: %w", err)
+	}
+
 	return scrapperIncomingTransport{
 		httpServer: &nethttp.Server{
 			Addr:              cfg.HTTP.Addr,
-			Handler:           mux,
+			Handler:           rootHandler,
 			ReadHeaderTimeout: httpReadHeaderTimeout,
 		},
 	}, nil
+}
+
+func wrapWithRateLimit(next nethttp.Handler, cfg *config.RateLimitConfig) (nethttp.Handler, error) {
+	if cfg == nil || !cfg.Enabled {
+		return next, nil
+	}
+
+	mw, err := ratelimit.New(context.Background(), ratelimit.Config{
+		RPS:               cfg.RPS,
+		Burst:             cfg.Burst,
+		PerIPTTL:          time.Duration(cfg.PerIPTTLSec) * time.Second,
+		TrustForwardedFor: cfg.TrustForwardedFor,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("init rate limit middleware: %w", err)
+	}
+
+	return mw.Handler(next), nil
 }
 
 func newScrapperGRPCTransport(
@@ -110,10 +135,15 @@ func newScrapperGRPCTransport(
 		return scrapperIncomingTransport{}, fmt.Errorf("register health route: %w", err)
 	}
 
+	rootHandler, err := wrapWithRateLimit(healthMux, &cfg.HTTP.RateLimit)
+	if err != nil {
+		return scrapperIncomingTransport{}, fmt.Errorf("wrap with rate limit: %w", err)
+	}
+
 	return scrapperIncomingTransport{
 		httpServer: &nethttp.Server{
 			Addr:              cfg.HTTP.Addr,
-			Handler:           healthMux,
+			Handler:           rootHandler,
 			ReadHeaderTimeout: httpReadHeaderTimeout,
 		},
 		grpcServer: grpcServer,

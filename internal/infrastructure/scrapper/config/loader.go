@@ -1,19 +1,26 @@
 package config
 
+import (
+	"fmt"
+
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/reliability"
+)
+
 const (
 	DefaultConfigPath = "configs/scrapper.yaml"
 	ConfigPathEnvKey  = "APP_SCRAPPER_CONFIG_PATH"
 )
 
 type Config struct {
-	API       APIConfig       `mapstructure:"api"`
-	HTTP      HTTPConfig      `mapstructure:"http"`
-	GRPC      GRPCConfig      `mapstructure:"grpc"`
-	Bot       BotConfig       `mapstructure:"bot"`
-	Metadata  MetadataConfig  `mapstructure:"metadata"`
-	Scheduler SchedulerConfig `mapstructure:"scheduler"`
-	DB        DBConfig        `mapstructure:"db"`
-	Cache     CacheConfig     `mapstructure:"cache"`
+	API         APIConfig          `mapstructure:"api"`
+	HTTP        HTTPConfig         `mapstructure:"http"`
+	GRPC        GRPCConfig         `mapstructure:"grpc"`
+	Bot         BotConfig          `mapstructure:"bot"`
+	Metadata    MetadataConfig     `mapstructure:"metadata"`
+	Scheduler   SchedulerConfig    `mapstructure:"scheduler"`
+	DB          DBConfig           `mapstructure:"db"`
+	Cache       CacheConfig        `mapstructure:"cache"`
+	Reliability reliability.Config `mapstructure:"reliability"`
 }
 
 func Load() (Config, error) {
@@ -73,6 +80,14 @@ func (c *Config) validate() error {
 	}
 
 	if err := c.Cache.validate(); err != nil {
+		return err
+	}
+
+	if err := c.Reliability.Validate(); err != nil {
+		return fmt.Errorf("reliability: %w", err)
+	}
+
+	if err := c.HTTP.RateLimit.Validate(); err != nil {
 		return err
 	}
 
