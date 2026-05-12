@@ -22,6 +22,19 @@ var botConfigKeys = []string{
 	"scrapper.grpc.target",
 	"storage.session.ttl",
 	"storage.session.max_size",
+	"notifications.transport",
+	"notifications.kafka.brokers",
+	"notifications.kafka.topic",
+	"notifications.kafka.group_id",
+	"notifications.kafka.client_id",
+	"notifications.kafka.dial_timeout_sec",
+	"notifications.kafka.max_wait_ms",
+	"notifications.kafka.commit_interval_ms",
+	"notifications.kafka.retry_attempts",
+	"notifications.kafka.initial_backoff_ms",
+	"notifications.kafka.max_backoff_ms",
+	"notifications.kafka.dlq_topic",
+	"notifications.kafka.schema_registry_url",
 }
 
 func loadWithViper() (Config, error) {
@@ -53,6 +66,18 @@ func setBotDefaults(v *viper.Viper) {
 	v.SetDefault("scrapper.grpc.target", DefaultScrapperGRPCTarget)
 	v.SetDefault("storage.session.ttl", DefaultSessionTTL)
 	v.SetDefault("storage.session.max_size", DefaultSessionMaxSize)
+	v.SetDefault("notifications.transport", DefaultNotificationsTransport)
+	v.SetDefault("notifications.kafka.topic", DefaultNotificationsKafkaTopic)
+	v.SetDefault("notifications.kafka.group_id", DefaultNotificationsKafkaGroupID)
+	v.SetDefault("notifications.kafka.client_id", DefaultNotificationsKafkaClientID)
+	v.SetDefault("notifications.kafka.dial_timeout_sec", DefaultNotificationsKafkaDialTimeoutSec)
+	v.SetDefault("notifications.kafka.max_wait_ms", DefaultNotificationsKafkaMaxWaitMs)
+	v.SetDefault("notifications.kafka.commit_interval_ms", DefaultNotificationsKafkaCommitIntervalMs)
+	v.SetDefault("notifications.kafka.retry_attempts", DefaultNotificationsKafkaRetryAttempts)
+	v.SetDefault("notifications.kafka.initial_backoff_ms", DefaultNotificationsKafkaInitialBackoffMs)
+	v.SetDefault("notifications.kafka.max_backoff_ms", DefaultNotificationsKafkaMaxBackoffMs)
+	v.SetDefault("notifications.kafka.dlq_topic", DefaultNotificationsKafkaDLQTopic)
+	v.SetDefault("notifications.kafka.schema_registry_url", DefaultNotificationsKafkaSchemaRegistryURL)
 }
 
 func setBotEnvBindings(v *viper.Viper) {
@@ -72,8 +97,11 @@ func readConfigFileIfExists(v *viper.Viper, pathEnvKey, defaultPath string) erro
 	}
 
 	configPath = filepath.Clean(configPath)
+	if err := validateConfigPath(configPath); err != nil {
+		return err
+	}
 
-	//nolint:gosec // config path is controlled by runtime configuration
+	// #nosec G703 -- configPath is normalized and validated before filesystem access.
 	if _, err := os.Stat(configPath); err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return nil
@@ -86,6 +114,14 @@ func readConfigFileIfExists(v *viper.Viper, pathEnvKey, defaultPath string) erro
 
 	if err := v.ReadInConfig(); err != nil {
 		return fmt.Errorf("read config file %q: %w", configPath, err)
+	}
+
+	return nil
+}
+
+func validateConfigPath(configPath string) error {
+	if configPath == "." || strings.Contains(configPath, "..") {
+		return fmt.Errorf("config file path %q is not allowed", configPath)
 	}
 
 	return nil

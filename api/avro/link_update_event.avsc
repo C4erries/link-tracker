@@ -1,0 +1,30 @@
+{
+  "type": "record",
+  "name": "LinkUpdateEvent",
+  "namespace": "link.tracker.notification",
+  "fields": [
+    {
+      "name": "linkId",
+      "type": "long",
+      "doc": "ID ссылки"
+    },
+    {
+      "name": "linkUrl",
+      "type": "string",
+      "doc": "Ссылка"
+    },
+    {
+      "name": "message",
+      "type": "string",
+      "doc": "Описание изменений"
+    },
+    {
+      "name": "tgChatIds",
+      "type": {
+        "type": "array",
+        "items": "long"
+      },
+      "doc": "ID чатов"
+    }
+  ]
+}

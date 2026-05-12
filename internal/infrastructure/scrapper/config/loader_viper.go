@@ -8,15 +8,26 @@ import (
 	"strings"
 
 	"github.com/spf13/viper"
+
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/contracts"
 )
 
 var scrapperConfigKeys = []string{
+	"api.transport",
 	"http.addr",
 	"grpc.addr",
-	"bot.transport",
-	"bot.timeout_sec",
-	"bot.http.base_url",
-	"bot.grpc.target",
+	"bot.notifications.transport",
+	"bot.notifications.timeout_sec",
+	"bot.notifications.http.base_url",
+	"bot.notifications.grpc.target",
+	"bot.notifications.kafka.brokers",
+	"bot.notifications.kafka.event_topics",
+	"bot.notifications.kafka.client_id",
+	"bot.notifications.kafka.dial_timeout_sec",
+	"bot.notifications.kafka.write_timeout_sec",
+	"bot.notifications.kafka.batch_timeout_ms",
+	"bot.notifications.kafka.required_acks",
+	"bot.notifications.kafka.schema_registry_url",
 	"metadata.timeout_sec",
 	"metadata.github.base_url",
 	"metadata.github.token",
@@ -24,6 +35,14 @@ var scrapperConfigKeys = []string{
 	"scheduler.check_interval_sec",
 	"scheduler.batch_size",
 	"scheduler.workers",
+	"scheduler.outbox.poll_interval_ms",
+	"scheduler.outbox.batch_size",
+	"scheduler.outbox.publish_batch_size",
+	"scheduler.outbox.workers",
+	"scheduler.outbox.reserve_ttl_sec",
+	"scheduler.outbox.max_attempts",
+	"scheduler.outbox.initial_backoff_ms",
+	"scheduler.outbox.max_backoff_ms",
 	"db.access_type",
 	"db.postgres.host",
 	"db.postgres.port",
@@ -52,16 +71,34 @@ func loadWithViper() (Config, error) {
 }
 
 func setScrapperDefaults(v *viper.Viper) {
+	v.SetDefault("api.transport", DefaultAPITransport)
 	v.SetDefault("http.addr", DefaultHTTPAddr)
 	v.SetDefault("grpc.addr", DefaultGRPCAddr)
-	v.SetDefault("bot.transport", DefaultBotTransport)
-	v.SetDefault("bot.timeout_sec", DefaultBotTimeoutSec)
-	v.SetDefault("bot.http.base_url", DefaultBotBaseURL)
-	v.SetDefault("bot.grpc.target", DefaultBotGRPCTarget)
+	v.SetDefault("bot.notifications.transport", DefaultBotNotificationsTransport)
+	v.SetDefault("bot.notifications.timeout_sec", DefaultBotTimeoutSec)
+	v.SetDefault("bot.notifications.http.base_url", DefaultBotBaseURL)
+	v.SetDefault("bot.notifications.grpc.target", DefaultBotNotificationsGRPCTarget)
+	v.SetDefault("bot.notifications.kafka.event_topics", map[string]string{
+		contracts.LinkUpdateEventType.String(): DefaultBotKafkaTopic,
+	})
+	v.SetDefault("bot.notifications.kafka.client_id", DefaultBotKafkaClientID)
+	v.SetDefault("bot.notifications.kafka.dial_timeout_sec", DefaultBotKafkaDialTimeoutSec)
+	v.SetDefault("bot.notifications.kafka.write_timeout_sec", DefaultBotKafkaWriteTimeoutSec)
+	v.SetDefault("bot.notifications.kafka.batch_timeout_ms", DefaultBotKafkaBatchTimeoutMs)
+	v.SetDefault("bot.notifications.kafka.required_acks", DefaultBotKafkaRequiredAcks)
+	v.SetDefault("bot.notifications.kafka.schema_registry_url", DefaultBotKafkaSchemaRegistryURL)
 	v.SetDefault("metadata.timeout_sec", DefaultMetadataTimeoutSec)
 	v.SetDefault("scheduler.check_interval_sec", DefaultCheckIntervalSec)
 	v.SetDefault("scheduler.batch_size", DefaultBatchSize)
 	v.SetDefault("scheduler.workers", DefaultWorkers)
+	v.SetDefault("scheduler.outbox.poll_interval_ms", DefaultOutboxPollIntervalMs)
+	v.SetDefault("scheduler.outbox.batch_size", DefaultOutboxBatchSize)
+	v.SetDefault("scheduler.outbox.publish_batch_size", DefaultOutboxPublishBatchSize)
+	v.SetDefault("scheduler.outbox.workers", DefaultOutboxWorkers)
+	v.SetDefault("scheduler.outbox.reserve_ttl_sec", DefaultOutboxReserveTTLSec)
+	v.SetDefault("scheduler.outbox.max_attempts", DefaultOutboxMaxAttempts)
+	v.SetDefault("scheduler.outbox.initial_backoff_ms", DefaultOutboxInitialBackoffMs)
+	v.SetDefault("scheduler.outbox.max_backoff_ms", DefaultOutboxMaxBackoffMs)
 	v.SetDefault("db.access_type", DefaultDBAccessType)
 	v.SetDefault("db.postgres.port", DefaultPostgresPort)
 	v.SetDefault("db.postgres.ssl_mode", DefaultPostgresSSLMode)
@@ -84,8 +121,11 @@ func readConfigFileIfExists(v *viper.Viper, pathEnvKey, defaultPath string) erro
 	}
 
 	configPath = filepath.Clean(configPath)
+	if err := validateConfigPath(configPath); err != nil {
+		return err
+	}
 
-	//nolint:gosec // config path is controlled by runtime configuration
+	// #nosec G703 -- configPath is normalized and validated before filesystem access.
 	if _, err := os.Stat(configPath); err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return nil
@@ -98,6 +138,14 @@ func readConfigFileIfExists(v *viper.Viper, pathEnvKey, defaultPath string) erro
 
 	if err := v.ReadInConfig(); err != nil {
 		return fmt.Errorf("read config file %q: %w", configPath, err)
+	}
+
+	return nil
+}
+
+func validateConfigPath(configPath string) error {
+	if configPath == "." || strings.Contains(configPath, "..") {
+		return fmt.Errorf("config file path %q is not allowed", configPath)
 	}
 
 	return nil

@@ -17,3 +17,19 @@ storage:
   session:
     ttl: 30m
     max_size: 10000
+notifications:
+  transport: "kafka"
+  kafka:
+    brokers:
+      - "localhost:9092"
+    topic: "link.updates"
+    group_id: "bot-link-updates-consumer-group"
+    client_id: "bot-link-updates-consumer"
+    dial_timeout_sec: 5
+    max_wait_ms: 500
+    commit_interval_ms: 1000
+    retry_attempts: 3
+    initial_backoff_ms: 200
+    max_backoff_ms: 2000
+    dlq_topic: "link.updates.dlq"
+    schema_registry_url: "http://localhost:8085"

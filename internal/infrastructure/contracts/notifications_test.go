@@ -1,0 +1,93 @@
+package contracts_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/contracts"
+)
+
+func TestLinkUpdateEventNormalize(t *testing.T) {
+	t.Parallel()
+
+	event := contracts.LinkUpdateEvent{
+		LinkURL: "  https://github.com/user/repo  ",
+		Message: "  updated  ",
+	}
+
+	event.Normalize()
+
+	assert.Equal(t, "https://github.com/user/repo", event.LinkURL)
+	assert.Equal(t, "updated", event.Message)
+}
+
+func TestLinkUpdateEventValidate(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		event   contracts.LinkUpdateEvent
+		wantErr error
+	}{
+		{
+			name: "valid event",
+			event: contracts.LinkUpdateEvent{
+				LinkID:    1,
+				LinkURL:   " https://github.com/user/repo ",
+				Message:   " updated ",
+				TgChatIDs: []int64{1, 2},
+			},
+		},
+		{
+			name: "empty link url",
+			event: contracts.LinkUpdateEvent{
+				Message:   "updated",
+				TgChatIDs: []int64{1},
+			},
+			wantErr: contracts.ErrLinkUpdateURLRequired,
+		},
+		{
+			name: "invalid link url",
+			event: contracts.LinkUpdateEvent{
+				LinkURL:   "not-a-url",
+				Message:   "updated",
+				TgChatIDs: []int64{1},
+			},
+			wantErr: contracts.ErrLinkUpdateURLInvalid,
+		},
+		{
+			name: "empty message",
+			event: contracts.LinkUpdateEvent{
+				LinkURL:   "https://github.com/user/repo",
+				Message:   "   ",
+				TgChatIDs: []int64{1},
+			},
+			wantErr: contracts.ErrLinkUpdateMessageRequired,
+		},
+		{
+			name: "empty chat ids",
+			event: contracts.LinkUpdateEvent{
+				LinkURL: "https://github.com/user/repo",
+				Message: "updated",
+			},
+			wantErr: contracts.ErrLinkUpdateChatIDsRequired,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			err := tt.event.Validate()
+			if tt.wantErr == nil {
+				require.NoError(t, err)
+				return
+			}
+
+			require.Error(t, err)
+			assert.ErrorIs(t, err, tt.wantErr)
+		})
+	}
+}

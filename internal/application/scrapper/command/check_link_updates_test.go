@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
+	appmocks "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/mocks"
 	scrappercommand "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/command"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/ports"
 	portsmocks "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/ports/mocks"
@@ -96,7 +97,7 @@ func TestCheckLinkUpdatesHandler_Handle(t *testing.T) {
 
 		updateSender.EXPECT().
 			SendLinkUpdate(mock.Anything, mock.MatchedBy(func(update ports.LinkUpdate) bool {
-				if update.ID != int64(linkWithUpdate.ID) {
+				if update.ID != linkWithUpdate.ID {
 					return false
 				}
 
@@ -122,7 +123,7 @@ func TestCheckLinkUpdatesHandler_Handle(t *testing.T) {
 			Return(nil).
 			Once()
 
-		handler, err := scrappercommand.NewCheckLinkUpdatesHandler(repository, changeObserver, updateSender)
+		handler, err := scrappercommand.NewCheckLinkUpdatesHandler(repository, changeObserver, updateSender, immediateTransactor{})
 		require.NoError(t, err)
 
 		result, err := handler.Handle(context.Background(), scrappercommand.CheckLinkUpdatesCommand{
@@ -133,6 +134,89 @@ func TestCheckLinkUpdatesHandler_Handle(t *testing.T) {
 		require.NoError(t, err)
 
 		assert.Equal(t, 2, result.CheckedLinks)
+		assert.Equal(t, 1, result.SentUpdates)
+		assert.Empty(t, result.FailedLinks)
+	})
+
+	t.Run("sends update and advances observed state in transaction", func(t *testing.T) {
+		t.Parallel()
+
+		link := domain.TrackedLink{
+			ID:                    30,
+			URL:                   "https://github.com/golang/go",
+			Source:                domain.LinkSourceGithubRepo,
+			LastObservedUpdatedAt: now.Add(-2 * time.Hour),
+		}
+		change := domain.LinkChange{
+			Kind:      domain.LinkChangeKindIssue,
+			Title:     "new issue",
+			Author:    "octocat",
+			CreatedAt: now.Add(-10 * time.Minute),
+			Preview:   "issue preview",
+			URL:       "https://github.com/golang/go/issues/30",
+		}
+
+		repository := portsmocks.NewRepository(t)
+		changeObserver := portsmocks.NewLinkChangeObserver(t)
+		updateSender := portsmocks.NewLinkUpdateSender(t)
+		transactor := appmocks.NewTransactor(t)
+
+		repository.EXPECT().
+			FindTrackedLinksForCheck(mock.Anything, now, uint64(1)).
+			Return([]domain.TrackedLink{link}, nil).
+			Once()
+
+		repository.EXPECT().
+			FindTrackedLinksForCheck(mock.Anything, now, uint64(1)).
+			Return([]domain.TrackedLink{}, nil).
+			Once()
+
+		changeObserver.EXPECT().
+			ObserveChanges(mock.Anything, &link).
+			Return(domain.LinkObservation{
+				ObservedAt: change.CreatedAt,
+				Changes:    []domain.LinkChange{change},
+			}, nil).
+			Once()
+
+		repository.EXPECT().
+			ListSubscriptionsByLinkID(mock.Anything, link.ID).
+			Return([]domain.Subscription{{ChatID: 42, LinkID: link.ID}}, nil).
+			Once()
+
+		txCtx := context.WithValue(context.Background(), txContextKey{}, true)
+		txContext := mock.MatchedBy(func(ctx context.Context) bool {
+			return ctx.Value(txContextKey{}) == true
+		})
+
+		transactor.EXPECT().
+			WithTx(mock.Anything, mock.Anything).
+			RunAndReturn(func(_ context.Context, fn func(context.Context) error) error {
+				return fn(txCtx)
+			}).
+			Once()
+
+		updateSender.EXPECT().
+			SendLinkUpdate(txContext, mock.Anything).
+			Return(nil).
+			Once()
+
+		repository.EXPECT().
+			UpdateTrackedLinkCheckState(txContext, link.ID, now, change.CreatedAt).
+			Return(nil).
+			Once()
+
+		handler, err := scrappercommand.NewCheckLinkUpdatesHandler(repository, changeObserver, updateSender, transactor)
+		require.NoError(t, err)
+
+		result, err := handler.Handle(context.Background(), scrappercommand.CheckLinkUpdatesCommand{
+			Now:       now,
+			BatchSize: 1,
+			Workers:   1,
+		})
+		require.NoError(t, err)
+
+		assert.Equal(t, 1, result.CheckedLinks)
 		assert.Equal(t, 1, result.SentUpdates)
 		assert.Empty(t, result.FailedLinks)
 	})
@@ -220,7 +304,7 @@ func TestCheckLinkUpdatesHandler_Handle(t *testing.T) {
 			Return(nil).
 			Once()
 
-		handler, err := scrappercommand.NewCheckLinkUpdatesHandler(repository, changeObserver, updateSender)
+		handler, err := scrappercommand.NewCheckLinkUpdatesHandler(repository, changeObserver, updateSender, immediateTransactor{})
 		require.NoError(t, err)
 
 		result, err := handler.Handle(context.Background(), scrappercommand.CheckLinkUpdatesCommand{
@@ -287,12 +371,7 @@ func TestCheckLinkUpdatesHandler_Handle(t *testing.T) {
 			Return(assert.AnError).
 			Once()
 
-		repository.EXPECT().
-			UpdateTrackedLinkCheckState(mock.Anything, link.ID, now, link.LastObservedUpdatedAt).
-			Return(nil).
-			Once()
-
-		handler, err := scrappercommand.NewCheckLinkUpdatesHandler(repository, changeObserver, updateSender)
+		handler, err := scrappercommand.NewCheckLinkUpdatesHandler(repository, changeObserver, updateSender, immediateTransactor{})
 		require.NoError(t, err)
 
 		result, err := handler.Handle(context.Background(), scrappercommand.CheckLinkUpdatesCommand{
@@ -369,7 +448,7 @@ func TestCheckLinkUpdatesHandler_Handle(t *testing.T) {
 			Return(nil).
 			Once()
 
-		handler, err := scrappercommand.NewCheckLinkUpdatesHandler(repository, changeObserver, updateSender)
+		handler, err := scrappercommand.NewCheckLinkUpdatesHandler(repository, changeObserver, updateSender, immediateTransactor{})
 		require.NoError(t, err)
 
 		result, err := handler.Handle(context.Background(), scrappercommand.CheckLinkUpdatesCommand{
@@ -449,7 +528,7 @@ func TestCheckLinkUpdatesHandler_Handle(t *testing.T) {
 
 		updateSender.EXPECT().
 			SendLinkUpdate(mock.Anything, mock.MatchedBy(func(update ports.LinkUpdate) bool {
-				return update.ID == int64(successfulLink.ID) &&
+				return update.ID == successfulLink.ID &&
 					update.LinkURL == successfulLink.URL &&
 					update.Message == "New comment\n"+
 						"Title: Question title\n"+
@@ -468,7 +547,7 @@ func TestCheckLinkUpdatesHandler_Handle(t *testing.T) {
 			Return(nil).
 			Once()
 
-		handler, err := scrappercommand.NewCheckLinkUpdatesHandler(repository, changeObserver, updateSender)
+		handler, err := scrappercommand.NewCheckLinkUpdatesHandler(repository, changeObserver, updateSender, immediateTransactor{})
 		require.NoError(t, err)
 
 		result, err := handler.Handle(context.Background(), scrappercommand.CheckLinkUpdatesCommand{
@@ -495,3 +574,11 @@ func containsChatID(chatIDs []domain.ChatID, target domain.ChatID) bool {
 
 	return false
 }
+
+type immediateTransactor struct{}
+
+func (immediateTransactor) WithTx(ctx context.Context, fn func(context.Context) error) error {
+	return fn(ctx)
+}
+
+type txContextKey struct{}

@@ -7,24 +7,15 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"net/url"
-	"strings"
 
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/bot/command"
-	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/contracts"
 )
 
 const updatesPath = "/updates"
 
 type NotifyLinkUpdateUseCase interface {
 	Handle(ctx context.Context, cmd command.NotifyLinkUpdateCommand) error
-}
-
-type LinkUpdateRequest struct {
-	LinkID    int64   `json:"linkId"`
-	LinkURL   string  `json:"linkUrl"`
-	Message   string  `json:"message"`
-	TgChatIDs []int64 `json:"tgChatIds"`
 }
 
 type APIErrorResponse struct {
@@ -68,7 +59,7 @@ func (h *UpdatesHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var req LinkUpdateRequest
+	var req contracts.LinkUpdateEvent
 
 	decoder := json.NewDecoder(r.Body)
 	decoder.DisallowUnknownFields()
@@ -78,17 +69,14 @@ func (h *UpdatesHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := validateLinkUpdateRequest(req); err != nil {
+	req.Normalize()
+
+	if err := req.Validate(); err != nil {
 		h.writeBadRequest(w, err.Error())
 		return
 	}
 
-	cmd := command.NotifyLinkUpdateCommand{
-		Message: strings.TrimSpace(req.Message),
-		ChatIDs: toDomainChatIDs(req.TgChatIDs),
-	}
-
-	if err := h.useCase.Handle(r.Context(), cmd); err != nil {
+	if err := h.useCase.Handle(r.Context(), contracts.EventToNotifyLinkUpdateCommand(req)); err != nil {
 		h.logger.Error("notify link update failed", slog.String("error", err.Error()))
 		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
 
@@ -96,36 +84,6 @@ func (h *UpdatesHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.WriteHeader(http.StatusOK)
-}
-
-func validateLinkUpdateRequest(req LinkUpdateRequest) error {
-	rawURL := strings.TrimSpace(req.LinkURL)
-	if rawURL == "" {
-		return errors.New("linkUrl is required")
-	}
-
-	if _, err := url.ParseRequestURI(rawURL); err != nil {
-		return fmt.Errorf("linkUrl is invalid: %w", err)
-	}
-
-	if strings.TrimSpace(req.Message) == "" {
-		return errors.New("message is required")
-	}
-
-	if len(req.TgChatIDs) == 0 {
-		return errors.New("tgChatIds is required")
-	}
-
-	return nil
-}
-
-func toDomainChatIDs(chatIDs []int64) []domain.ChatID {
-	mapped := make([]domain.ChatID, 0, len(chatIDs))
-	for _, chatID := range chatIDs {
-		mapped = append(mapped, domain.ChatID(chatID))
-	}
-
-	return mapped
 }
 
 func (h *UpdatesHandler) writeBadRequest(w http.ResponseWriter, description string) {

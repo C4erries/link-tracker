@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	app "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/ports"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
@@ -37,6 +38,7 @@ type CheckLinkUpdatesHandler struct {
 	repository     ports.Repository
 	changeObserver ports.LinkChangeObserver
 	updateSender   ports.LinkUpdateSender
+	transactor     app.Transactor
 }
 
 type linkProcessResult struct {
@@ -50,6 +52,7 @@ func NewCheckLinkUpdatesHandler(
 	repository ports.Repository,
 	changeObserver ports.LinkChangeObserver,
 	updateSender ports.LinkUpdateSender,
+	transactor app.Transactor,
 ) (*CheckLinkUpdatesHandler, error) {
 	if repository == nil {
 		return nil, scrapper.ErrRepositoryNil
@@ -63,10 +66,15 @@ func NewCheckLinkUpdatesHandler(
 		return nil, ports.ErrLinkUpdateSenderNil
 	}
 
+	if transactor == nil {
+		return nil, app.ErrTransactorNil
+	}
+
 	return &CheckLinkUpdatesHandler{
 		repository:     repository,
 		changeObserver: changeObserver,
 		updateSender:   updateSender,
+		transactor:     transactor,
 	}, nil
 }
 
@@ -220,21 +228,23 @@ func (h *CheckLinkUpdatesHandler) processLink(
 		return 0, h.updateCheckState(ctx, link, now, newObservedUpdatedAt)
 	}
 
-	sentUpdates, err := h.sendLinkUpdates(ctx, link, linkObservation.Changes, chatIDs)
-	if err != nil {
-		updateErr := h.updateCheckState(ctx, link, now, link.LastObservedUpdatedAt)
-		if updateErr != nil {
-			return sentUpdates, errors.Join(
-				fmt.Errorf("send link update for link_id=%d url=%q: %w", link.ID, link.URL, err),
-				updateErr,
-			)
+	var sentUpdates int
+
+	if txErr := h.transactor.WithTx(ctx, func(ctx context.Context) error {
+		txSentUpdates, sendErr := h.sendLinkUpdates(ctx, link, linkObservation.Changes, chatIDs)
+		if sendErr != nil {
+			return fmt.Errorf("send link update for link_id=%d url=%q: %w", link.ID, link.URL, sendErr)
 		}
 
-		return sentUpdates, fmt.Errorf("send link update for link_id=%d url=%q: %w", link.ID, link.URL, err)
-	}
+		if updateErr := h.updateCheckState(ctx, link, now, newObservedUpdatedAt); updateErr != nil {
+			return updateErr
+		}
 
-	if updateErr := h.updateCheckState(ctx, link, now, newObservedUpdatedAt); updateErr != nil {
-		return sentUpdates, updateErr
+		sentUpdates = txSentUpdates
+
+		return nil
+	}); txErr != nil {
+		return 0, fmt.Errorf("link update transaction for link_id=%d url=%q: %w", link.ID, link.URL, txErr)
 	}
 
 	return sentUpdates, nil
@@ -284,7 +294,7 @@ func (h *CheckLinkUpdatesHandler) sendLinkUpdates(
 	for i := range changes {
 		message := formatLinkUpdateMessage(link, &changes[i])
 		if err := h.updateSender.SendLinkUpdate(ctx, ports.LinkUpdate{
-			ID:      int64(link.ID),
+			ID:      link.ID,
 			LinkURL: link.URL,
 			Message: message,
 			ChatIDs: chatIDs,
