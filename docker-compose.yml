@@ -253,6 +253,10 @@ services:
     restart: "no"
     environment:
       VALKEY_PASSWORD: ${VALKEY_PASSWORD:?VALKEY_PASSWORD is required}
+      VALKEY_7000_PORT: ${VALKEY_7000_PORT:-7000}
+      VALKEY_7001_PORT: ${VALKEY_7001_PORT:-7001}
+      VALKEY_7002_PORT: ${VALKEY_7002_PORT:-7002}
+      VALKEY_CLUSTER_INIT_MAX_ATTEMPTS: ${VALKEY_CLUSTER_INIT_MAX_ATTEMPTS:-30}
     depends_on:
       valkey-7000:
         condition: service_healthy
