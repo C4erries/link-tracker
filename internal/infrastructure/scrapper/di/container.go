@@ -52,21 +52,27 @@ func NewScrapperContainer(baseLogger *slog.Logger) (*ScrapperContainer, error) {
 		return nil, err
 	}
 
-	incomingTransport, err := newScrapperIncomingTransport(baseLogger, &cfg, useCases)
+	responseCache, responseCacheCloseFn, err := newResponseCache(&cfg.Cache)
 	if err != nil {
 		_ = repositoryCloseFn()
+		return nil, err
+	}
+
+	incomingTransport, err := newScrapperIncomingTransport(baseLogger, &cfg, useCases, responseCache)
+	if err != nil {
+		_ = appruntime.JoinClosers(repositoryCloseFn, responseCacheCloseFn)()
 		return nil, err
 	}
 
 	botSenderDeps, err := newBotSenderDependencies(&cfg, repository)
 	if err != nil {
-		_ = repositoryCloseFn()
+		_ = appruntime.JoinClosers(repositoryCloseFn, responseCacheCloseFn)()
 		return nil, err
 	}
 
 	checkLinkUpdatesUseCase, err := newCheckLinkUpdatesUseCase(repository, transactor, metadataFetcher, botSenderDeps.sender)
 	if err != nil {
-		_ = appruntime.JoinClosers(repositoryCloseFn, botSenderDeps.closeFn)()
+		_ = appruntime.JoinClosers(repositoryCloseFn, responseCacheCloseFn, botSenderDeps.closeFn)()
 		return nil, err
 	}
 
@@ -77,7 +83,7 @@ func NewScrapperContainer(baseLogger *slog.Logger) (*ScrapperContainer, error) {
 		repository,
 	)
 	if err != nil {
-		_ = appruntime.JoinClosers(repositoryCloseFn, botSenderDeps.closeFn)()
+		_ = appruntime.JoinClosers(repositoryCloseFn, responseCacheCloseFn, botSenderDeps.closeFn)()
 		return nil, fmt.Errorf("create scheduler runner: %w", err)
 	}
 
@@ -86,7 +92,7 @@ func NewScrapperContainer(baseLogger *slog.Logger) (*ScrapperContainer, error) {
 		GRPCServer: incomingTransport.grpcServer,
 		GRPCAddr:   incomingTransport.grpcAddr,
 		Runner:     schedulerRunner,
-		closeFn:    appruntime.JoinClosers(repositoryCloseFn, botSenderDeps.closeFn, schedulerCloseFn),
+		closeFn:    appruntime.JoinClosers(repositoryCloseFn, responseCacheCloseFn, botSenderDeps.closeFn, schedulerCloseFn),
 	}, nil
 }
 

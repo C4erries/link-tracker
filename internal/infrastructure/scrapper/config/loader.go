@@ -13,6 +13,7 @@ type Config struct {
 	Metadata  MetadataConfig  `mapstructure:"metadata"`
 	Scheduler SchedulerConfig `mapstructure:"scheduler"`
 	DB        DBConfig        `mapstructure:"db"`
+	Cache     CacheConfig     `mapstructure:"cache"`
 }
 
 func Load() (Config, error) {
@@ -41,6 +42,7 @@ func (c *Config) normalize() {
 	c.Bot.normalize()
 	c.Metadata.normalize()
 	c.DB.normalize()
+	c.Cache.normalize()
 }
 
 func (c *Config) validate() error {
@@ -67,6 +69,10 @@ func (c *Config) validate() error {
 	}
 
 	if err := c.DB.validate(); err != nil {
+		return err
+	}
+
+	if err := c.Cache.validate(); err != nil {
 		return err
 	}
 

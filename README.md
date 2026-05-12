@@ -13,6 +13,18 @@ LinkTracker состоит из двух сервисов:
 2. YAML-файл;
 3. переменные окружения (имеют приоритет над YAML).
 
+Для локального запуска через Docker Compose:
+
+```bash
+cp .env.example .env
+```
+
+И заполните секреты в `.env`, в первую очередь:
+
+- `APP_BOT_TELEGRAM_TOKEN`
+- `POSTGRES_PASSWORD`
+- `VALKEY_PASSWORD`
+
 ### Bot
 
 YAML по умолчанию: `configs/bot.yaml`.
@@ -33,6 +45,8 @@ YAML по умолчанию: `configs/bot.yaml`.
 
 ```env
 APP_BOT_TELEGRAM_TOKEN=your_token_here
+POSTGRES_PASSWORD=change_me_postgres
+VALKEY_PASSWORD=change_me_valkey
 APP_BOT_CONFIG_PATH=configs/bot.yaml
 APP_BOT_SCRAPPER_TRANSPORT=grpc
 APP_BOT_SCRAPPER_GRPC_TARGET=localhost:8091
@@ -74,6 +88,8 @@ YAML по умолчанию: `configs/scrapper.yaml`.
 Пример `.env`:
 
 ```env
+POSTGRES_PASSWORD=change_me_postgres
+VALKEY_PASSWORD=change_me_valkey
 APP_SCRAPPER_API_TRANSPORT=grpc
 APP_SCRAPPER_HTTP_ADDR=:8081
 APP_SCRAPPER_GRPC_ADDR=:8091
@@ -109,6 +125,18 @@ go run ./cmd/scrapper
 go run ./cmd/bot
 ```
 
+## Valkey Cluster
+
+Локальный Valkey Cluster для разработки поднимается в `docker-compose.yml` как 3 primary-ноды без реплик:
+
+- `127.0.0.1:7000`
+- `127.0.0.1:7001`
+- `127.0.0.1:7002`
+
+`network_mode: host` установлен по доке: https://valkey.io/topics/cluster-tutorial/
+
+Если нужен containerized client внутри compose, ему должен быть доступен announce address кластера. Для load-test таргетов это уже делается автоматически через `host.docker.internal` и host gateway override.
+
 ## Тесты
 
 ```bash
@@ -129,3 +157,37 @@ make test-integration
 
 Notes:
 - В этом режиме TelegramAPI выключен с помощью `APP_BOT_TELEGRAM_ENABLED=false`.
+
+## Нагрузочное тестирование
+
+Для нагрузочного тестирования добавлены:
+
+- `perf/sql/seed.sql` - SQL-сидинг PostgreSQL через `generate_series`;
+- `perf/compose.loadtest.yaml` - compose override для нагрузочного режима;
+- `perf/metadata-mock` - локальный mock metadata API;
+- `perf/perfreport` - сборка сравнительного markdown-отчета;
+- `perf/k6/links.js` - сценарий для `k6` в контейнере;
+- `perf/run-one.sh`, `perf/run-all.sh` - сценарии запуска;
+- `perf/README.md` - команды запуска и параметры.
+
+Быстрый цикл для одного режима:
+
+```bash
+make perf-reset
+make PERF_MODE=valkey perf-up
+make PERF_MODE=valkey perf-seed
+make PERF_MODE=valkey perf-run
+```
+
+После каждого `perf-run` автоматически сохраняются:
+
+- `perf/results/<mode>-summary.json`
+- `perf/results/report.md`
+
+Режимы:
+
+- `make perf-no-cache`
+- `make perf-valkey`
+- `make perf-csc`
+- `make perf-all`
+- `make perf-all-quick`
