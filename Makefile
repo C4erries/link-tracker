@@ -1,6 +1,18 @@
 COVERAGE_FILE ?= coverage.out
 MAKEFLAGS += --no-print-directory
 
+# Auto-load env vars from .env if file exists
+ifneq (,$(wildcard .env))
+include .env
+export
+COMPOSE_ENV_FILE := --env-file .env
+endif
+export POSTGRES_DB POSTGRES_USER POSTGRES_PASSWORD
+export PERF_BASE_URL PERF_K6_BASE_URL PERF_RESULTS_DIR PERF_CHAT_COUNT PERF_LINKS_PER_CHAT PERF_CHAT_ID_START
+export PERF_VUS PERF_RAMP_UP PERF_STAGE_DURATION PERF_QUICK_RAMP_UP PERF_QUICK_STAGE_DURATION
+export PERF_GETS_PER_MUTATION PERF_MUTATION_POOL_SIZE PERF_REQUEST_TIMEOUT PERF_MODE
+
+
 # Get all directories in cmd/ as available modules
 MODULES := $(notdir $(wildcard cmd/*))
 PROTO_FILES := $(wildcard api/grpc/*/v1/*.proto)
@@ -31,16 +43,6 @@ PERF_CACHE_ENABLED ?= true
 PERF_CLIENT_SIDE_ENABLED ?= false
 PERF_MODE ?= csc
 
-# Auto-load env vars from .env if file exists
-ifneq (,$(wildcard .env))
-include .env
-export
-COMPOSE_ENV_FILE := --env-file .env
-endif
-export POSTGRES_DB POSTGRES_USER POSTGRES_PASSWORD
-export PERF_BASE_URL PERF_K6_BASE_URL PERF_RESULTS_DIR PERF_CHAT_COUNT PERF_LINKS_PER_CHAT PERF_CHAT_ID_START
-export PERF_VUS PERF_RAMP_UP PERF_STAGE_DURATION PERF_QUICK_RAMP_UP PERF_QUICK_STAGE_DURATION
-export PERF_GETS_PER_MUTATION PERF_MUTATION_POOL_SIZE PERF_REQUEST_TIMEOUT PERF_MODE
 
 ifeq ($(OS),Windows_NT)
 RM_COVERAGE = if exist $(COVERAGE_FILE) del /q $(COVERAGE_FILE)
