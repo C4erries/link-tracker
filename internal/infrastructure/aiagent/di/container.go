@@ -32,6 +32,7 @@ func NewAIAgentContainer(baseLogger *slog.Logger) (*AIAgentContainer, error) {
 	}
 
 	summarizer, err := newSummarizer(
+		context.Background(),
 		cfg.Summarization,
 		cfg.Reliability,
 		summaryCache,

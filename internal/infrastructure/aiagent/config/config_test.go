@@ -92,6 +92,7 @@ func TestLoad(t *testing.T) {
 				MinLength: config.DefaultFilteringMinLength,
 			},
 			Summarization: config.SummarizationConfig{
+				Provider:  config.DefaultSummarizerProvider,
 				Threshold: config.DefaultSummarizationThreshold,
 				Prompt:    config.DefaultSummarizationPrompt,
 				Yandex: config.YandexConfig{
@@ -99,6 +100,11 @@ func TestLoad(t *testing.T) {
 					ModelURI:    "gpt://test-folder/yandexgpt-lite",
 					Token:       "yandex-token",
 					Temperature: config.DefaultYandexTemperature,
+				},
+				Gemini: config.GeminiConfig{
+					BaseURL:     config.DefaultGeminiBaseURL,
+					Model:       config.DefaultGeminiModel,
+					Temperature: config.DefaultGeminiTemperature,
 				},
 			},
 			Cache: config.CacheConfig{
@@ -108,9 +114,6 @@ func TestLoad(t *testing.T) {
 				},
 			},
 			Reliability: defaultReliability(),
-			Telemetry: config.TelemetryConfig{
-				ServiceName: config.DefaultTelemetryServiceName,
-			},
 		}, got)
 	})
 
@@ -134,8 +137,6 @@ summarization:
   yandex:
     token: yaml-token
     model_uri: "gpt://yaml-folder/yandexgpt-lite"
-telemetry:
-  service_name: "ai-agent-test"
 `)
 
 		t.Setenv(config.ConfigPathEnvKey, configFilePath)
@@ -150,7 +151,6 @@ telemetry:
 		assert.Equal(t, "link.raw-updates-test", got.Kafka.In.Topic)
 		assert.Equal(t, []string{"localhost:9093"}, got.Kafka.In.Brokers)
 		assert.Equal(t, 1000, got.Summarization.Threshold)
-		assert.Equal(t, "ai-agent-test", got.Telemetry.ServiceName)
 	})
 
 	t.Run("invalid env number returns error", func(t *testing.T) {
@@ -241,6 +241,41 @@ telemetry:
 		got, err := config.Load()
 		require.NoError(t, err)
 		assert.Equal(t, []string{"localhost:9092", "localhost:9093"}, got.Kafka.In.Brokers)
+	})
+
+	t.Run("provider=gemini requires gemini token", func(t *testing.T) {
+		t.Setenv(config.ConfigPathEnvKey, filepath.Join(t.TempDir(), "missing.yaml"))
+		t.Setenv("APP_AI_AGENT_KAFKA_IN_BROKERS", "localhost:9092")
+		t.Setenv("APP_AI_AGENT_KAFKA_OUT_BROKERS", "localhost:9092")
+		t.Setenv("APP_AI_AGENT_SUMMARIZATION_PROVIDER", "gemini")
+
+		_, err := config.Load()
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "summarization.gemini.token is required")
+	})
+
+	t.Run("provider=gemini OK with token, yandex block not required", func(t *testing.T) {
+		t.Setenv(config.ConfigPathEnvKey, filepath.Join(t.TempDir(), "missing.yaml"))
+		t.Setenv("APP_AI_AGENT_KAFKA_IN_BROKERS", "localhost:9092")
+		t.Setenv("APP_AI_AGENT_KAFKA_OUT_BROKERS", "localhost:9092")
+		t.Setenv("APP_AI_AGENT_SUMMARIZATION_PROVIDER", "gemini")
+		t.Setenv("APP_AI_AGENT_SUMMARIZATION_GEMINI_TOKEN", "gemini-key")
+
+		got, err := config.Load()
+		require.NoError(t, err)
+		assert.Equal(t, config.ProviderGemini, got.Summarization.Provider)
+		assert.Equal(t, "gemini-key", got.Summarization.Gemini.Token)
+	})
+
+	t.Run("unknown provider rejected", func(t *testing.T) {
+		t.Setenv(config.ConfigPathEnvKey, filepath.Join(t.TempDir(), "missing.yaml"))
+		t.Setenv("APP_AI_AGENT_KAFKA_IN_BROKERS", "localhost:9092")
+		t.Setenv("APP_AI_AGENT_KAFKA_OUT_BROKERS", "localhost:9092")
+		t.Setenv("APP_AI_AGENT_SUMMARIZATION_PROVIDER", "bogus")
+
+		_, err := config.Load()
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "summarization.provider must be")
 	})
 
 	t.Run("summarization threshold must be positive", func(t *testing.T) {

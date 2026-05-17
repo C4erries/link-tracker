@@ -8,6 +8,13 @@ import (
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/reliability"
 )
 
+type SummarizerProvider string
+
+const (
+	ProviderYandex SummarizerProvider = "yandex"
+	ProviderGemini SummarizerProvider = "gemini"
+)
+
 const (
 	DefaultKafkaInTopic             = "link.raw-updates"
 	DefaultKafkaInGroupID           = "ai-agent-consumer-group"
@@ -33,8 +40,12 @@ const (
 
 	DefaultSummarizationThreshold = 500
 	DefaultSummarizationPrompt    = "Summarize the following update in 2-3 sentences"
+	DefaultSummarizerProvider     = ProviderYandex
 	DefaultYandexBaseURL          = "https://llm.api.cloud.yandex.net"
 	DefaultYandexTemperature      = 0.3
+	DefaultGeminiBaseURL          = "https://generativelanguage.googleapis.com"
+	DefaultGeminiModel            = "gemini-2.5-flash-lite"
+	DefaultGeminiTemperature      = 0.3
 
 	DefaultCacheEnabled = true
 	DefaultCacheTTLSec  = 86400
@@ -45,14 +56,12 @@ const (
 	DefaultReliabilityRetryBackoff         = reliability.BackoffExponential
 	DefaultReliabilityRetryMaxDelayMs      = 5_000
 	DefaultReliabilityCBEnabled            = true
-	DefaultReliabilityCBName               = "ai-agent-yandex"
+	DefaultReliabilityCBName               = "ai-agent-summarizer"
 	DefaultReliabilityCBSlidingWindowMs    = uint(30_000)
 	DefaultReliabilityCBMinimumCalls       = uint32(5)
 	DefaultReliabilityCBFailureRate        = 0.7
 	DefaultReliabilityCBOpenStateTimeoutMs = 15_000
 	DefaultReliabilityCBHalfOpenMaxCalls   = uint32(2)
-
-	DefaultTelemetryServiceName = "ai-agent"
 
 	DefaultConfigPath = "configs/ai-agent.yaml"
 	ConfigPathEnvKey  = "APP_AI_AGENT_CONFIG_PATH"
@@ -64,7 +73,6 @@ type Config struct {
 	Summarization SummarizationConfig `mapstructure:"summarization"`
 	Cache         CacheConfig         `mapstructure:"cache"`
 	Reliability   reliability.Config  `mapstructure:"reliability"`
-	Telemetry     TelemetryConfig     `mapstructure:"telemetry"`
 }
 
 type KafkaConfig struct {
@@ -105,14 +113,23 @@ type FilteringConfig struct {
 }
 
 type SummarizationConfig struct {
-	Threshold int          `mapstructure:"threshold"`
-	Prompt    string       `mapstructure:"prompt"`
-	Yandex    YandexConfig `mapstructure:"yandex"`
+	Provider  SummarizerProvider `mapstructure:"provider"`
+	Threshold int                `mapstructure:"threshold"`
+	Prompt    string             `mapstructure:"prompt"`
+	Yandex    YandexConfig       `mapstructure:"yandex"`
+	Gemini    GeminiConfig       `mapstructure:"gemini"`
 }
 
 type YandexConfig struct {
 	BaseURL     string  `mapstructure:"base_url"`
 	ModelURI    string  `mapstructure:"model_uri"`
+	Token       string  `mapstructure:"token"`
+	Temperature float64 `mapstructure:"temperature"`
+}
+
+type GeminiConfig struct {
+	BaseURL     string  `mapstructure:"base_url"`
+	Model       string  `mapstructure:"model"`
 	Token       string  `mapstructure:"token"`
 	Temperature float64 `mapstructure:"temperature"`
 }
@@ -126,11 +143,6 @@ type ValkeyConfig struct {
 	Addrs    []string `mapstructure:"addrs"`
 	Password string   `mapstructure:"password"`
 	TTLSec   int      `mapstructure:"ttl_sec"`
-}
-
-type TelemetryConfig struct {
-	ServiceName  string `mapstructure:"service_name"`
-	OTLPEndpoint string `mapstructure:"otlp_endpoint"`
 }
 
 func Load() (Config, error) {
@@ -162,16 +174,17 @@ func (c *Config) normalize() {
 	c.Kafka.Out.SchemaRegistryURL = strings.TrimSpace(c.Kafka.Out.SchemaRegistryURL)
 	c.Kafka.Out.Brokers = normalizeStrings(c.Kafka.Out.Brokers)
 
+	c.Summarization.Provider = SummarizerProvider(strings.ToLower(strings.TrimSpace(string(c.Summarization.Provider))))
 	c.Summarization.Prompt = strings.TrimSpace(c.Summarization.Prompt)
 	c.Summarization.Yandex.BaseURL = strings.TrimSpace(c.Summarization.Yandex.BaseURL)
 	c.Summarization.Yandex.ModelURI = strings.TrimSpace(c.Summarization.Yandex.ModelURI)
 	c.Summarization.Yandex.Token = strings.TrimSpace(c.Summarization.Yandex.Token)
+	c.Summarization.Gemini.BaseURL = strings.TrimSpace(c.Summarization.Gemini.BaseURL)
+	c.Summarization.Gemini.Model = strings.TrimSpace(c.Summarization.Gemini.Model)
+	c.Summarization.Gemini.Token = strings.TrimSpace(c.Summarization.Gemini.Token)
 
 	c.Cache.Valkey.Password = strings.TrimSpace(c.Cache.Valkey.Password)
 	c.Cache.Valkey.Addrs = normalizeStrings(c.Cache.Valkey.Addrs)
-
-	c.Telemetry.ServiceName = strings.TrimSpace(c.Telemetry.ServiceName)
-	c.Telemetry.OTLPEndpoint = strings.TrimSpace(c.Telemetry.OTLPEndpoint)
 }
 
 func (c *Config) validate() error {
@@ -187,24 +200,37 @@ func (c *Config) validate() error {
 		return errors.New("summarization.threshold must be greater than zero")
 	}
 
-	if c.Summarization.Yandex.BaseURL == "" {
-		return errors.New("summarization.yandex.base_url is required")
-	}
+	switch c.Summarization.Provider {
+	case ProviderYandex:
+		if c.Summarization.Yandex.BaseURL == "" {
+			return errors.New("summarization.yandex.base_url is required")
+		}
 
-	if c.Summarization.Yandex.ModelURI == "" {
-		return errors.New("summarization.yandex.model_uri is required")
-	}
+		if c.Summarization.Yandex.ModelURI == "" {
+			return errors.New("summarization.yandex.model_uri is required")
+		}
 
-	if c.Summarization.Yandex.Token == "" {
-		return errors.New("summarization.yandex.token is required (set APP_AI_AGENT_SUMMARIZATION_YANDEX_TOKEN)")
+		if c.Summarization.Yandex.Token == "" {
+			return errors.New("summarization.yandex.token is required (set APP_AI_AGENT_SUMMARIZATION_YANDEX_TOKEN)")
+		}
+	case ProviderGemini:
+		if c.Summarization.Gemini.BaseURL == "" {
+			return errors.New("summarization.gemini.base_url is required")
+		}
+
+		if c.Summarization.Gemini.Model == "" {
+			return errors.New("summarization.gemini.model is required")
+		}
+
+		if c.Summarization.Gemini.Token == "" {
+			return errors.New("summarization.gemini.token is required (set APP_AI_AGENT_SUMMARIZATION_GEMINI_TOKEN)")
+		}
+	default:
+		return fmt.Errorf("summarization.provider must be %q or %q; got %q", ProviderYandex, ProviderGemini, c.Summarization.Provider)
 	}
 
 	if c.Cache.Enabled && c.Cache.Valkey.TTLSec <= 0 {
 		return errors.New("cache.valkey.ttl_sec must be greater than zero when cache is enabled")
-	}
-
-	if c.Telemetry.ServiceName == "" {
-		return errors.New("telemetry.service_name is required")
 	}
 
 	if err := c.Reliability.Validate(); err != nil {

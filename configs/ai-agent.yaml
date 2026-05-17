@@ -30,11 +30,19 @@ filtering:
   min_length: 20
 
 summarization:
+  provider: "yandex"  # "yandex" | "gemini"
   threshold: 500
   prompt: "Summarize the following update in 2-3 sentences"
   yandex:
     base_url: "https://llm.api.cloud.yandex.net"
     temperature: 0.3
+    # model_uri: set via APP_AI_AGENT_SUMMARIZATION_YANDEX_MODEL_URI
+    # token:     set via APP_AI_AGENT_SUMMARIZATION_YANDEX_TOKEN only
+  gemini:
+    base_url: "https://generativelanguage.googleapis.com"
+    model: "gemini-2.5-flash-lite"
+    temperature: 0.3
+    # token: set via APP_AI_AGENT_SUMMARIZATION_GEMINI_TOKEN only
 
 cache:
   enabled: true
@@ -56,13 +64,9 @@ reliability:
     retryable_statuses: [429, 502, 503, 504]
   circuit_breaker:
     enabled: true
-    name: "ai-agent-yandex"
+    name: "ai-agent-summarizer"
     sliding_window_ms: 30000
     minimum_calls: 5
     failure_rate_threshold: 0.7
     open_state_timeout_ms: 15000
     half_open_max_calls: 2
-
-telemetry:
-  service_name: "ai-agent"
-  otlp_endpoint: ""  # set via APP_AI_AGENT_TELEMETRY_OTLP_ENDPOINT; empty = no-op

@@ -1,4 +1,4 @@
-package summarizer
+package yandex
 
 import (
 	"bytes"
@@ -14,7 +14,7 @@ import (
 
 var ErrUnauthorized = errors.New("yandex summarizer: unauthorized")
 
-type YandexClient struct {
+type Client struct {
 	httpClient  *http.Client
 	baseURL     string
 	modelURI    string
@@ -23,8 +23,8 @@ type YandexClient struct {
 	temperature float64
 }
 
-func New(httpClient *http.Client, baseURL, modelURI, prompt, token string, temperature float64) *YandexClient {
-	return &YandexClient{
+func New(httpClient *http.Client, baseURL, modelURI, prompt, token string, temperature float64) *Client {
+	return &Client{
 		httpClient:  httpClient,
 		baseURL:     strings.TrimRight(baseURL, "/"),
 		modelURI:    modelURI,
@@ -34,7 +34,7 @@ func New(httpClient *http.Client, baseURL, modelURI, prompt, token string, tempe
 	}
 }
 
-func (c *YandexClient) Summarize(ctx context.Context, text string, threshold int) (string, error) {
+func (c *Client) Summarize(ctx context.Context, text string, threshold int) (string, error) {
 	reqBody := completionRequest{
 		ModelURI: c.modelURI,
 		CompletionOptions: completionOptions{

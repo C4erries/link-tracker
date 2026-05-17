@@ -34,12 +34,17 @@ var aiAgentConfigKeys = []string{
 	"filtering.stop_words",
 	"filtering.excluded_authors",
 	"filtering.min_length",
+	"summarization.provider",
 	"summarization.threshold",
 	"summarization.prompt",
 	"summarization.yandex.base_url",
 	"summarization.yandex.model_uri",
 	"summarization.yandex.token",
 	"summarization.yandex.temperature",
+	"summarization.gemini.base_url",
+	"summarization.gemini.model",
+	"summarization.gemini.token",
+	"summarization.gemini.temperature",
 	"cache.enabled",
 	"cache.valkey.addrs",
 	"cache.valkey.password",
@@ -57,8 +62,6 @@ var aiAgentConfigKeys = []string{
 	"reliability.circuit_breaker.failure_rate_threshold",
 	"reliability.circuit_breaker.open_state_timeout_ms",
 	"reliability.circuit_breaker.half_open_max_calls",
-	"telemetry.service_name",
-	"telemetry.otlp_endpoint",
 }
 
 func loadWithViper() (Config, error) {
@@ -80,6 +83,17 @@ func loadWithViper() (Config, error) {
 }
 
 func setAIAgentDefaults(v *viper.Viper) {
+	setKafkaInDefaults(v)
+	setKafkaOutDefaults(v)
+	setSummarizationDefaults(v)
+	setReliabilityDefaults(v)
+
+	v.SetDefault("filtering.min_length", DefaultFilteringMinLength)
+	v.SetDefault("cache.enabled", DefaultCacheEnabled)
+	v.SetDefault("cache.valkey.ttl_sec", DefaultCacheTTLSec)
+}
+
+func setKafkaInDefaults(v *viper.Viper) {
 	v.SetDefault("kafka.in.topic", DefaultKafkaInTopic)
 	v.SetDefault("kafka.in.group_id", DefaultKafkaInGroupID)
 	v.SetDefault("kafka.in.client_id", DefaultKafkaInClientID)
@@ -91,7 +105,9 @@ func setAIAgentDefaults(v *viper.Viper) {
 	v.SetDefault("kafka.in.max_backoff_ms", DefaultKafkaInMaxBackoffMs)
 	v.SetDefault("kafka.in.dlq_topic", DefaultKafkaInDLQTopic)
 	v.SetDefault("kafka.in.schema_registry_url", DefaultKafkaInSchemaRegistryURL)
+}
 
+func setKafkaOutDefaults(v *viper.Viper) {
 	v.SetDefault("kafka.out.topic", DefaultKafkaOutTopic)
 	v.SetDefault("kafka.out.client_id", DefaultKafkaOutClientID)
 	v.SetDefault("kafka.out.dial_timeout_sec", DefaultKafkaOutDialTimeoutSec)
@@ -99,17 +115,20 @@ func setAIAgentDefaults(v *viper.Viper) {
 	v.SetDefault("kafka.out.batch_timeout_ms", DefaultKafkaOutBatchTimeoutMs)
 	v.SetDefault("kafka.out.required_acks", DefaultKafkaOutRequiredAcks)
 	v.SetDefault("kafka.out.schema_registry_url", DefaultKafkaOutSchemaRegistryURL)
+}
 
-	v.SetDefault("filtering.min_length", DefaultFilteringMinLength)
-
+func setSummarizationDefaults(v *viper.Viper) {
+	v.SetDefault("summarization.provider", string(DefaultSummarizerProvider))
 	v.SetDefault("summarization.threshold", DefaultSummarizationThreshold)
 	v.SetDefault("summarization.prompt", DefaultSummarizationPrompt)
 	v.SetDefault("summarization.yandex.base_url", DefaultYandexBaseURL)
 	v.SetDefault("summarization.yandex.temperature", DefaultYandexTemperature)
+	v.SetDefault("summarization.gemini.base_url", DefaultGeminiBaseURL)
+	v.SetDefault("summarization.gemini.model", DefaultGeminiModel)
+	v.SetDefault("summarization.gemini.temperature", DefaultGeminiTemperature)
+}
 
-	v.SetDefault("cache.enabled", DefaultCacheEnabled)
-	v.SetDefault("cache.valkey.ttl_sec", DefaultCacheTTLSec)
-
+func setReliabilityDefaults(v *viper.Viper) {
 	v.SetDefault("reliability.timeout_ms", DefaultReliabilityTimeoutMs)
 	v.SetDefault("reliability.retry.attempts", DefaultReliabilityRetryAttempts)
 	v.SetDefault("reliability.retry.delay_ms", DefaultReliabilityRetryDelayMs)
@@ -123,8 +142,6 @@ func setAIAgentDefaults(v *viper.Viper) {
 	v.SetDefault("reliability.circuit_breaker.failure_rate_threshold", DefaultReliabilityCBFailureRate)
 	v.SetDefault("reliability.circuit_breaker.open_state_timeout_ms", DefaultReliabilityCBOpenStateTimeoutMs)
 	v.SetDefault("reliability.circuit_breaker.half_open_max_calls", DefaultReliabilityCBHalfOpenMaxCalls)
-
-	v.SetDefault("telemetry.service_name", DefaultTelemetryServiceName)
 }
 
 func setAIAgentEnvBindings(v *viper.Viper) {

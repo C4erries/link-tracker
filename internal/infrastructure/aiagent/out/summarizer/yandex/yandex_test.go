@@ -1,4 +1,4 @@
-package summarizer_test
+package yandex_test
 
 import (
 	"context"
@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/aiagent/out/summarizer"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/aiagent/out/summarizer/yandex"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/reliability"
 )
 
@@ -24,7 +24,7 @@ const (
 	testThreshold   = 200
 )
 
-func newTestClient(t *testing.T, serverURL string) *summarizer.YandexClient {
+func newTestClient(t *testing.T, serverURL string) *yandex.Client {
 	t.Helper()
 	cfg := reliability.Config{
 		TimeoutMs: 5000,
@@ -40,7 +40,7 @@ func newTestClient(t *testing.T, serverURL string) *summarizer.YandexClient {
 	httpClient, err := reliability.NewHTTPClient(cfg, nil)
 	require.NoError(t, err)
 
-	return summarizer.New(httpClient, serverURL, testModelURI, testPrompt, testToken, testTemperature)
+	return yandex.New(httpClient, serverURL, testModelURI, testPrompt, testToken, testTemperature)
 }
 
 func makeSuccessResponse(text string) []byte {
@@ -90,7 +90,7 @@ func TestYandexClient_Summarize_RetryOnTransient(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		n := callCount.Add(1)
 		if n < 3 {
-			w.WriteHeader(http.StatusServiceUnavailable) // 503 — retryable
+			w.WriteHeader(http.StatusServiceUnavailable)
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
@@ -119,7 +119,7 @@ func TestYandexClient_Summarize_UnauthorizedIsPermanent(t *testing.T) {
 	_, err := client.Summarize(context.Background(), "Some text.", testThreshold)
 
 	require.Error(t, err)
-	require.ErrorIs(t, err, summarizer.ErrUnauthorized)
+	require.ErrorIs(t, err, yandex.ErrUnauthorized)
 	assert.EqualValues(t, 1, callCount.Load(), "unauthorized must not be retried")
 }
 
@@ -136,7 +136,7 @@ func TestYandexClient_Summarize_ForbiddenIsPermanent(t *testing.T) {
 	_, err := client.Summarize(context.Background(), "Some text.", testThreshold)
 
 	require.Error(t, err)
-	require.ErrorIs(t, err, summarizer.ErrUnauthorized)
+	require.ErrorIs(t, err, yandex.ErrUnauthorized)
 	assert.EqualValues(t, 1, callCount.Load(), "forbidden must not be retried")
 }
 
@@ -148,7 +148,7 @@ func TestYandexClient_Summarize_Timeout(t *testing.T) {
 	defer srv.Close()
 
 	cfg := reliability.Config{
-		TimeoutMs: 50, // very short timeout
+		TimeoutMs: 50,
 		Retry: reliability.RetryConfig{
 			Attempts:          1,
 			DelayMs:           10,
@@ -161,7 +161,7 @@ func TestYandexClient_Summarize_Timeout(t *testing.T) {
 	httpClient, err := reliability.NewHTTPClient(cfg, nil)
 	require.NoError(t, err)
 
-	client := summarizer.New(httpClient, srv.URL, testModelURI, testPrompt, testToken, testTemperature)
+	client := yandex.New(httpClient, srv.URL, testModelURI, testPrompt, testToken, testTemperature)
 	_, err = client.Summarize(context.Background(), "Some text.", testThreshold)
 
 	require.Error(t, err)
