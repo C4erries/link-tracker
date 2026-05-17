@@ -141,6 +141,24 @@ services:
         kafka-topics --bootstrap-server kafka-1:9092 \
           --describe \
           --topic ${KAFKA_LINK_UPDATES_DLQ_TOPIC:-link.updates.dlq}
+        kafka-topics --bootstrap-server kafka-1:9092 \
+          --create \
+          --if-not-exists \
+          --topic ${KAFKA_RAW_UPDATES_TOPIC:-link.raw-updates} \
+          --partitions ${KAFKA_RAW_UPDATES_PARTITIONS:-3} \
+          --replication-factor ${KAFKA_RAW_UPDATES_REPLICATION_FACTOR:-3}
+        kafka-topics --bootstrap-server kafka-1:9092 \
+          --create \
+          --if-not-exists \
+          --topic ${KAFKA_RAW_UPDATES_DLQ_TOPIC:-link.raw-updates.dlq} \
+          --partitions 1 \
+          --replication-factor 3
+        kafka-topics --bootstrap-server kafka-1:9092 \
+          --create \
+          --if-not-exists \
+          --topic ${KAFKA_PROCESSED_UPDATES_TOPIC:-link.processed-updates} \
+          --partitions ${KAFKA_PROCESSED_UPDATES_PARTITIONS:-3} \
+          --replication-factor ${KAFKA_PROCESSED_UPDATES_REPLICATION_FACTOR:-3}
     restart: "no"
 
   schema-registry:
@@ -390,6 +408,38 @@ services:
     ports:
       - "${BOT_PORT:-9080}:8080"
       - "${BOT_GRPC_PORT:-9090}:8090"
+
+  ai-agent:
+    image: link-tracker-ai-agent:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: ai-agent
+    restart: unless-stopped
+    depends_on:
+      kafka-topic-init:
+        condition: service_completed_successfully
+      schema-registry:
+        condition: service_started
+      valkey-cluster-init:
+        condition: service_completed_successfully
+    environment:
+      APP_AI_AGENT_CONFIG_PATH: /app/configs/ai-agent.yaml
+      APP_AI_AGENT_KAFKA_IN_BROKERS: ${APP_AI_AGENT_KAFKA_IN_BROKERS:-kafka-1:9092,kafka-2:9092,kafka-3:9092}
+      APP_AI_AGENT_KAFKA_IN_TOPIC: ${APP_AI_AGENT_KAFKA_IN_TOPIC:-link.raw-updates}
+      APP_AI_AGENT_KAFKA_IN_GROUP_ID: ${APP_AI_AGENT_KAFKA_IN_GROUP_ID:-ai-agent-consumer-group}
+      APP_AI_AGENT_KAFKA_IN_CLIENT_ID: ${APP_AI_AGENT_KAFKA_IN_CLIENT_ID:-ai-agent-consumer}
+      APP_AI_AGENT_KAFKA_IN_DLQ_TOPIC: ${APP_AI_AGENT_KAFKA_IN_DLQ_TOPIC:-link.raw-updates.dlq}
+      APP_AI_AGENT_KAFKA_IN_SCHEMA_REGISTRY_URL: ${APP_AI_AGENT_KAFKA_IN_SCHEMA_REGISTRY_URL:-http://schema-registry:8081}
+      APP_AI_AGENT_KAFKA_OUT_BROKERS: ${APP_AI_AGENT_KAFKA_OUT_BROKERS:-kafka-1:9092,kafka-2:9092,kafka-3:9092}
+      APP_AI_AGENT_KAFKA_OUT_TOPIC: ${APP_AI_AGENT_KAFKA_OUT_TOPIC:-link.processed-updates}
+      APP_AI_AGENT_KAFKA_OUT_SCHEMA_REGISTRY_URL: ${APP_AI_AGENT_KAFKA_OUT_SCHEMA_REGISTRY_URL:-http://schema-registry:8081}
+      APP_AI_AGENT_SUMMARIZATION_YANDEX_TOKEN: ${APP_AI_AGENT_SUMMARIZATION_YANDEX_TOKEN:?APP_AI_AGENT_SUMMARIZATION_YANDEX_TOKEN is required}
+      APP_AI_AGENT_SUMMARIZATION_YANDEX_MODEL_URI: ${APP_AI_AGENT_SUMMARIZATION_YANDEX_MODEL_URI:-gpt://your-folder-id/yandexgpt-lite/latest}
+      APP_AI_AGENT_CACHE_ENABLED: ${APP_AI_AGENT_CACHE_ENABLED:-true}
+      APP_AI_AGENT_CACHE_VALKEY_ADDRS: ${APP_AI_AGENT_CACHE_VALKEY_ADDRS:-valkey-7000:7000,valkey-7001:7001,valkey-7002:7002}
+      APP_AI_AGENT_CACHE_VALKEY_PASSWORD: ${APP_AI_AGENT_CACHE_VALKEY_PASSWORD:-${VALKEY_PASSWORD:?VALKEY_PASSWORD is required}}
+      APP_AI_AGENT_TELEMETRY_OTLP_ENDPOINT: ${APP_AI_AGENT_TELEMETRY_OTLP_ENDPOINT:-}
 
 volumes:
   postgres_data:

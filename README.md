@@ -104,6 +104,31 @@ APP_SCRAPPER_METADATA_STACKOVERFLOW_BASE_URL=
 APP_SCRAPPER_CONFIG_PATH=configs/scrapper.yaml
 ```
 
+## AI Agent Service
+
+
+### Переменные окружения
+
+| Переменная | Обязательная | Описание |
+|---|---|---|
+| `APP_AI_AGENT_SUMMARIZATION_YANDEX_TOKEN` | **да** | IAM/API-ключ Yandex Cloud |
+| `APP_AI_AGENT_SUMMARIZATION_YANDEX_MODEL_URI` | да | URI модели, напр. `gpt://folder-id/yandexgpt-lite/latest` |
+| `APP_AI_AGENT_KAFKA_IN_BROKERS` | нет | Брокеры (default: `kafka-1:9092,...`) |
+| `APP_AI_AGENT_KAFKA_IN_SCHEMA_REGISTRY_URL` | нет | Schema Registry URL |
+| `APP_AI_AGENT_KAFKA_OUT_SCHEMA_REGISTRY_URL` | нет | Schema Registry URL |
+| `APP_AI_AGENT_CACHE_ENABLED` | нет | `true`/`false` (default: `true`) |
+| `APP_AI_AGENT_CACHE_VALKEY_PASSWORD` | нет | Пароль Valkey |
+| `APP_AI_AGENT_TELEMETRY_OTLP_ENDPOINT` | нет | OTLP endpoint; пустой = no-op |
+| `APP_AI_AGENT_CONFIG_PATH` | нет | Путь к YAML (default: `configs/ai-agent.yaml`) |
+
+### Запуск
+
+```bash
+cp .env.example .env
+docker compose up --build ai-agent
+```
+
+
 ## Reliability
 
 В исходящих HTTP-клиентах (Bot↔Scrapper, Scrapper→GitHub/StackOverflow, Schema Registry) включена цепочка `circuit_breaker(retry(timeout))`:

@@ -18,6 +18,10 @@ FROM build-base AS build-scrapper
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
     go build -trimpath -ldflags="-s -w" -o /out/scrapper ./cmd/scrapper
 
+FROM build-base AS build-ai-agent
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
+    go build -trimpath -ldflags="-s -w" -o /out/ai-agent ./cmd/ai-agent
+
 FROM alpine:3.21 AS runtime-base
 RUN apk add --no-cache ca-certificates wget && \
     addgroup -S app && adduser -S -G app app
@@ -39,6 +43,12 @@ COPY --chown=app:app configs/scrapper.yaml /app/configs/scrapper.yaml
 EXPOSE 8081
 
 ENTRYPOINT ["/app/scrapper"]
+
+FROM runtime-base AS ai-agent
+COPY --from=build-ai-agent /out/ai-agent /app/ai-agent
+COPY --chown=app:app configs/ai-agent.yaml /app/configs/ai-agent.yaml
+
+ENTRYPOINT ["/app/ai-agent"]
 
 FROM runtime-base AS bot-prebuilt
 COPY --chown=app:app .integration/bin/bot /app/bot
