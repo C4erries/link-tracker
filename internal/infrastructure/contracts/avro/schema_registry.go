@@ -164,6 +164,33 @@ func (c *SchemaRegistryClient) CodecByID(ctx context.Context, schemaID uint32) (
 	return codec, nil
 }
 
+func (c *SchemaRegistryClient) SetCompatibility(ctx context.Context, subject, mode string) error {
+	subject = strings.TrimSpace(subject)
+	if subject == "" {
+		return ErrSchemaRegistrySubjectNil
+	}
+
+	mode = strings.TrimSpace(mode)
+	if mode == "" {
+		return errors.New("compatibility mode is required")
+	}
+
+	requestBody, err := json.Marshal(struct {
+		Compatibility string `json:"compatibility"`
+	}{Compatibility: mode})
+	if err != nil {
+		return fmt.Errorf("marshal set compatibility request: %w", err)
+	}
+
+	endpoint := fmt.Sprintf("%s/config/%s", c.baseURL, url.PathEscape(subject))
+
+	if _, err = c.doJSONRequest(ctx, http.MethodPut, endpoint, requestBody); err != nil {
+		return fmt.Errorf("set compatibility subject=%s mode=%s: %w", subject, mode, err)
+	}
+
+	return nil
+}
+
 func (c *SchemaRegistryClient) CheckAvailable(ctx context.Context) error {
 	endpoint := fmt.Sprintf("%s/subjects", c.baseURL)
 

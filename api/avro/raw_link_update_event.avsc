@@ -1,0 +1,12 @@
+{
+  "type": "record",
+  "name": "RawLinkUpdateEvent",
+  "namespace": "link.tracker.aiagent",
+  "fields": [
+    {"name": "linkId",      "type": "long"},
+    {"name": "linkUrl",     "type": "string"},
+    {"name": "description", "type": "string"},
+    {"name": "author",      "type": "string", "default": ""},
+    {"name": "tgChatIds",   "type": {"type": "array", "items": "long"}}
+  ]
+}

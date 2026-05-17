@@ -1,0 +1,11 @@
+{
+  "type": "record",
+  "name": "ProcessedLinkUpdateEvent",
+  "namespace": "link.tracker.aiagent",
+  "fields": [
+    {"name": "linkId",      "type": "long"},
+    {"name": "description", "type": "string"},
+    {"name": "tgChatIds",   "type": {"type": "array", "items": "long"}},
+    {"name": "priority",    "type": {"type": "enum", "name": "Priority", "symbols": ["LOW", "NORMAL", "HIGH"]}, "default": "NORMAL"}
+  ]
+}

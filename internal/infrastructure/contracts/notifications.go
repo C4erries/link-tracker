@@ -21,6 +21,21 @@ type LinkUpdateEvent struct {
 	TgChatIDs []int64 `json:"tgChatIds"`
 }
 
+type RawLinkUpdateEvent struct {
+	LinkID      int64   `json:"linkId"`
+	LinkURL     string  `json:"linkUrl"`
+	Description string  `json:"description"`
+	Author      string  `json:"author"`
+	TgChatIDs   []int64 `json:"tgChatIds"`
+}
+
+type ProcessedLinkUpdateEvent struct {
+	LinkID      int64   `json:"linkId"`
+	Description string  `json:"description"`
+	TgChatIDs   []int64 `json:"tgChatIds"`
+	Priority    string  `json:"priority"` // LOW | NORMAL | HIGH
+}
+
 func (e *LinkUpdateEvent) Normalize() {
 	if e == nil {
 		return
