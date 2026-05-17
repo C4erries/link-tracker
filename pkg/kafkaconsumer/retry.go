@@ -1,4 +1,4 @@
-package kafkain
+package kafkaconsumer
 
 import (
 	"context"
@@ -21,7 +21,7 @@ type RetryPolicy struct {
 	MaxBackoff     time.Duration
 }
 
-func (c *Consumer) retryHandle(ctx context.Context, msg *kafka.Message) error {
+func (c *Consumer[E]) retryHandle(ctx context.Context, msg *kafka.Message) error {
 	var lastErr error
 
 	backoff := c.retryPolicy.InitialBackoff
@@ -63,7 +63,7 @@ func (c *Consumer) retryHandle(ctx context.Context, msg *kafka.Message) error {
 			slog.String("error", err.Error()),
 		)
 
-		if isPermanentMessageError(err) {
+		if c.isPermanent(err) {
 			return err
 		}
 

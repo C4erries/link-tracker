@@ -1,4 +1,4 @@
-package kafkain
+package kafkaconsumer
 
 import (
 	"context"

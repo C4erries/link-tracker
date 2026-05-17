@@ -1,17 +1,14 @@
-package kafkain
+package kafkaconsumer
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 
 	"github.com/segmentio/kafka-go"
-
-	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/contracts"
 )
 
-func (c *Consumer) handleMessage(ctx context.Context, msg *kafka.Message) error {
+func (c *Consumer[E]) handleMessage(ctx context.Context, msg *kafka.Message) error {
 	if msg == nil {
 		return ErrKafkaMessageNil
 	}
@@ -21,22 +18,20 @@ func (c *Consumer) handleMessage(ctx context.Context, msg *kafka.Message) error 
 		return fmt.Errorf("%w: %w", ErrEventUnmarshalFailed, err)
 	}
 
-	event.Normalize()
-
-	if validateErr := event.Validate(); validateErr != nil {
-		return fmt.Errorf("%w: %w", ErrEventValidationFailed, validateErr)
+	if c.validator != nil {
+		if validateErr := c.validator.Validate(event); validateErr != nil {
+			return fmt.Errorf("%w: %w", ErrEventValidationFailed, validateErr)
+		}
 	}
 
-	cmd := contracts.EventToNotifyLinkUpdateCommand(event)
-
-	if handleErr := c.usecase.Handle(ctx, cmd); handleErr != nil {
-		return fmt.Errorf("handle notify link update: %w", handleErr)
+	if handleErr := c.handler.Handle(ctx, event); handleErr != nil {
+		return fmt.Errorf("handle event: %w", handleErr)
 	}
 
 	return nil
 }
 
-func (c *Consumer) ProcessMessage(ctx context.Context, msg *kafka.Message) error {
+func (c *Consumer[E]) ProcessMessage(ctx context.Context, msg *kafka.Message) error {
 	if msg == nil {
 		return ErrKafkaMessageNil
 	}
@@ -46,7 +41,7 @@ func (c *Consumer) ProcessMessage(ctx context.Context, msg *kafka.Message) error
 		return c.commitMessage(ctx, msg)
 	}
 
-	if isPermanentMessageError(err) {
+	if c.isPermanent(err) {
 		c.logger.Error("message is permanent failed, sending to dlq",
 			slog.String("topic", msg.Topic),
 			slog.Int("partition", msg.Partition),
@@ -54,7 +49,7 @@ func (c *Consumer) ProcessMessage(ctx context.Context, msg *kafka.Message) error
 			slog.String("error", err.Error()),
 		)
 
-		if dlqErr := c.dlqPublisher.Publish(ctx, msg, err); dlqErr != nil {
+		if dlqErr := c.dlq.Publish(ctx, msg, err); dlqErr != nil {
 			return fmt.Errorf("publish to dlq: %w", dlqErr)
 		}
 
@@ -73,15 +68,9 @@ func (c *Consumer) ProcessMessage(ctx context.Context, msg *kafka.Message) error
 		slog.String("error", retryErr.Error()),
 	)
 
-	if dlqErr := c.dlqPublisher.Publish(ctx, msg, retryErr); dlqErr != nil {
+	if dlqErr := c.dlq.Publish(ctx, msg, retryErr); dlqErr != nil {
 		return fmt.Errorf("publish to dlq after retry: %w", dlqErr)
 	}
 
 	return c.commitMessage(ctx, msg)
-}
-
-func isPermanentMessageError(err error) bool {
-	return errors.Is(err, ErrEventUnmarshalFailed) ||
-		errors.Is(err, ErrEventValidationFailed) ||
-		errors.Is(err, ErrKafkaMessageNil)
 }
