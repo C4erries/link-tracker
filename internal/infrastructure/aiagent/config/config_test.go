@@ -1,0 +1,254 @@
+package config_test
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	config "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/aiagent/config"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/reliability"
+)
+
+func defaultReliability() reliability.Config {
+	return reliability.Config{
+		TimeoutMs: config.DefaultReliabilityTimeoutMs,
+		Retry: reliability.RetryConfig{
+			Attempts:          config.DefaultReliabilityRetryAttempts,
+			DelayMs:           config.DefaultReliabilityRetryDelayMs,
+			Backoff:           config.DefaultReliabilityRetryBackoff,
+			MaxDelayMs:        config.DefaultReliabilityRetryMaxDelayMs,
+			RetryableStatuses: config.DefaultReliabilityRetryStatuses(),
+		},
+		CircuitBreaker: reliability.CircuitBreakerConfig{
+			Enabled:              config.DefaultReliabilityCBEnabled,
+			Name:                 config.DefaultReliabilityCBName,
+			SlidingWindowMs:      config.DefaultReliabilityCBSlidingWindowMs,
+			MinimumCalls:         config.DefaultReliabilityCBMinimumCalls,
+			FailureRateThreshold: config.DefaultReliabilityCBFailureRate,
+			OpenStateTimeoutMs:   config.DefaultReliabilityCBOpenStateTimeoutMs,
+			HalfOpenMaxCalls:     config.DefaultReliabilityCBHalfOpenMaxCalls,
+		},
+	}
+}
+
+func minimalEnv(t *testing.T) {
+	t.Helper()
+	t.Setenv(config.ConfigPathEnvKey, filepath.Join(t.TempDir(), "missing.yaml"))
+	t.Setenv("APP_AI_AGENT_KAFKA_IN_BROKERS", "localhost:9092")
+	t.Setenv("APP_AI_AGENT_KAFKA_OUT_BROKERS", "localhost:9092")
+	t.Setenv("APP_AI_AGENT_SUMMARIZATION_HUGGINGFACE_TOKEN", "hf-token")
+}
+
+func TestLoad(t *testing.T) {
+	t.Run("huggingface token is required", func(t *testing.T) {
+		t.Setenv(config.ConfigPathEnvKey, filepath.Join(t.TempDir(), "missing.yaml"))
+		t.Setenv("APP_AI_AGENT_KAFKA_IN_BROKERS", "localhost:9092")
+		t.Setenv("APP_AI_AGENT_KAFKA_OUT_BROKERS", "localhost:9092")
+		t.Setenv("APP_AI_AGENT_SUMMARIZATION_HUGGINGFACE_TOKEN", "")
+
+		_, err := config.Load()
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "summarization.huggingface.token is required")
+	})
+
+	t.Run("loads from env with defaults", func(t *testing.T) {
+		minimalEnv(t)
+
+		got, err := config.Load()
+		require.NoError(t, err)
+		assert.Equal(t, config.Config{
+			Kafka: config.KafkaConfig{
+				In: config.KafkaInConfig{
+					Brokers:           []string{"localhost:9092"},
+					Topic:             config.DefaultKafkaInTopic,
+					GroupID:           config.DefaultKafkaInGroupID,
+					ClientID:          config.DefaultKafkaInClientID,
+					DialTimeoutSec:    config.DefaultKafkaInDialTimeoutSec,
+					MaxWaitMs:         config.DefaultKafkaInMaxWaitMs,
+					CommitIntervalMs:  config.DefaultKafkaInCommitIntervalMs,
+					RetryAttempts:     config.DefaultKafkaInRetryAttempts,
+					InitialBackoffMs:  config.DefaultKafkaInInitialBackoffMs,
+					MaxBackoffMs:      config.DefaultKafkaInMaxBackoffMs,
+					DLQTopic:          config.DefaultKafkaInDLQTopic,
+					SchemaRegistryURL: config.DefaultKafkaInSchemaRegistryURL,
+				},
+				Out: config.KafkaOutConfig{
+					Brokers:           []string{"localhost:9092"},
+					Topic:             config.DefaultKafkaOutTopic,
+					ClientID:          config.DefaultKafkaOutClientID,
+					DialTimeoutSec:    config.DefaultKafkaOutDialTimeoutSec,
+					WriteTimeoutSec:   config.DefaultKafkaOutWriteTimeoutSec,
+					BatchTimeoutMs:    config.DefaultKafkaOutBatchTimeoutMs,
+					RequiredAcks:      config.DefaultKafkaOutRequiredAcks,
+					SchemaRegistryURL: config.DefaultKafkaOutSchemaRegistryURL,
+				},
+			},
+			Filtering: config.FilteringConfig{
+				MinLength: config.DefaultFilteringMinLength,
+			},
+			Summarization: config.SummarizationConfig{
+				Threshold: config.DefaultSummarizationThreshold,
+				Prompt:    config.DefaultSummarizationPrompt,
+				HuggingFace: config.HuggingFaceConfig{
+					BaseURL: config.DefaultHuggingFaceBaseURL,
+					Model:   config.DefaultHuggingFaceModel,
+					Token:   "hf-token",
+				},
+			},
+			Cache: config.CacheConfig{
+				Enabled: config.DefaultCacheEnabled,
+				Valkey: config.ValkeyConfig{
+					TTLSec: config.DefaultCacheTTLSec,
+				},
+			},
+			Reliability: defaultReliability(),
+			Telemetry: config.TelemetryConfig{
+				ServiceName: config.DefaultTelemetryServiceName,
+			},
+		}, got)
+	})
+
+	t.Run("env overrides yaml", func(t *testing.T) {
+		configFilePath := filepath.Join(t.TempDir(), "ai-agent.yaml")
+		writeFile(t, configFilePath, `
+kafka:
+  in:
+    brokers: ["localhost:9093"]
+    topic: "link.raw-updates-test"
+    group_id: "test-group"
+    client_id: "test-consumer"
+  out:
+    brokers: ["localhost:9093"]
+    topic: "link.processed-updates-test"
+    client_id: "test-producer"
+filtering:
+  min_length: 50
+summarization:
+  threshold: 1000
+  huggingface:
+    token: yaml-token
+telemetry:
+  service_name: "ai-agent-test"
+`)
+
+		t.Setenv(config.ConfigPathEnvKey, configFilePath)
+		t.Setenv("APP_AI_AGENT_SUMMARIZATION_HUGGINGFACE_TOKEN", "env-token")
+		t.Setenv("APP_AI_AGENT_FILTERING_MIN_LENGTH", "75")
+
+		got, err := config.Load()
+		require.NoError(t, err)
+		assert.Equal(t, "env-token", got.Summarization.HuggingFace.Token)
+		assert.Equal(t, 75, got.Filtering.MinLength)
+		assert.Equal(t, "link.raw-updates-test", got.Kafka.In.Topic)
+		assert.Equal(t, []string{"localhost:9093"}, got.Kafka.In.Brokers)
+		assert.Equal(t, 1000, got.Summarization.Threshold)
+		assert.Equal(t, "ai-agent-test", got.Telemetry.ServiceName)
+	})
+
+	t.Run("invalid env number returns error", func(t *testing.T) {
+		minimalEnv(t)
+		t.Setenv("APP_AI_AGENT_KAFKA_IN_DIAL_TIMEOUT_SEC", "abc")
+
+		_, err := config.Load()
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "unmarshal ai-agent config")
+	})
+
+	t.Run("kafka in brokers required", func(t *testing.T) {
+		t.Setenv(config.ConfigPathEnvKey, filepath.Join(t.TempDir(), "missing.yaml"))
+		t.Setenv("APP_AI_AGENT_KAFKA_IN_BROKERS", " , ")
+		t.Setenv("APP_AI_AGENT_KAFKA_OUT_BROKERS", "localhost:9092")
+		t.Setenv("APP_AI_AGENT_SUMMARIZATION_HUGGINGFACE_TOKEN", "hf-token")
+
+		_, err := config.Load()
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "kafka.in.brokers is required")
+	})
+
+	t.Run("kafka out brokers required", func(t *testing.T) {
+		t.Setenv(config.ConfigPathEnvKey, filepath.Join(t.TempDir(), "missing.yaml"))
+		t.Setenv("APP_AI_AGENT_KAFKA_IN_BROKERS", "localhost:9092")
+		t.Setenv("APP_AI_AGENT_KAFKA_OUT_BROKERS", "  ")
+		t.Setenv("APP_AI_AGENT_SUMMARIZATION_HUGGINGFACE_TOKEN", "hf-token")
+
+		_, err := config.Load()
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "kafka.out.brokers is required")
+	})
+
+	t.Run("kafka in max_backoff_ms must be >= initial_backoff_ms", func(t *testing.T) {
+		minimalEnv(t)
+		t.Setenv("APP_AI_AGENT_KAFKA_IN_INITIAL_BACKOFF_MS", "3000")
+		t.Setenv("APP_AI_AGENT_KAFKA_IN_MAX_BACKOFF_MS", "1000")
+
+		_, err := config.Load()
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "kafka.in.max_backoff_ms must be greater than or equal to initial_backoff_ms")
+	})
+
+	t.Run("kafka out required_acks must be valid", func(t *testing.T) {
+		minimalEnv(t)
+		t.Setenv("APP_AI_AGENT_KAFKA_OUT_REQUIRED_ACKS", "invalid")
+
+		_, err := config.Load()
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "kafka.out.required_acks must be one of")
+	})
+
+	t.Run("cache valkey ttl_sec must be positive when enabled", func(t *testing.T) {
+		minimalEnv(t)
+		t.Setenv("APP_AI_AGENT_CACHE_ENABLED", "true")
+		t.Setenv("APP_AI_AGENT_CACHE_VALKEY_TTL_SEC", "0")
+
+		_, err := config.Load()
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "cache.valkey.ttl_sec must be greater than zero")
+	})
+
+	t.Run("cache ttl_sec not validated when cache disabled", func(t *testing.T) {
+		minimalEnv(t)
+		t.Setenv("APP_AI_AGENT_CACHE_ENABLED", "false")
+		t.Setenv("APP_AI_AGENT_CACHE_VALKEY_TTL_SEC", "0")
+
+		_, err := config.Load()
+		require.NoError(t, err)
+	})
+
+	t.Run("kafka in commit_interval_ms must be positive", func(t *testing.T) {
+		minimalEnv(t)
+		t.Setenv("APP_AI_AGENT_KAFKA_IN_COMMIT_INTERVAL_MS", "0")
+
+		_, err := config.Load()
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "kafka.in.commit_interval_ms must be greater than zero")
+	})
+
+	t.Run("brokers are trimmed and blank entries removed", func(t *testing.T) {
+		minimalEnv(t)
+		t.Setenv("APP_AI_AGENT_KAFKA_IN_BROKERS", " localhost:9092 , localhost:9093 ")
+		t.Setenv("APP_AI_AGENT_KAFKA_OUT_BROKERS", "localhost:9092")
+
+		got, err := config.Load()
+		require.NoError(t, err)
+		assert.Equal(t, []string{"localhost:9092", "localhost:9093"}, got.Kafka.In.Brokers)
+	})
+
+	t.Run("summarization threshold must be positive", func(t *testing.T) {
+		minimalEnv(t)
+		t.Setenv("APP_AI_AGENT_SUMMARIZATION_THRESHOLD", "0")
+
+		_, err := config.Load()
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "summarization.threshold must be greater than zero")
+	})
+}
+
+func writeFile(t *testing.T, path, body string) {
+	t.Helper()
+
+	err := os.WriteFile(path, []byte(body), 0o600)
+	require.NoError(t, err)
+}

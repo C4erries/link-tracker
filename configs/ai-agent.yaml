@@ -1,0 +1,69 @@
+kafka:
+  in:
+    brokers:
+      - "localhost:9092"
+    topic: "link.raw-updates"
+    group_id: "ai-agent-consumer-group"
+    client_id: "ai-agent-consumer"
+    dial_timeout_sec: 5
+    max_wait_ms: 500
+    commit_interval_ms: 1000
+    retry_attempts: 3
+    initial_backoff_ms: 200
+    max_backoff_ms: 2000
+    dlq_topic: "link.raw-updates.dlq"
+    schema_registry_url: "http://localhost:8085"
+  out:
+    brokers:
+      - "localhost:9092"
+    topic: "link.processed-updates"
+    client_id: "ai-agent-processed-producer"
+    dial_timeout_sec: 5
+    write_timeout_sec: 5
+    batch_timeout_ms: 100
+    required_acks: "one"
+    schema_registry_url: "http://localhost:8085"
+
+filtering:
+  stop_words: ["spam", "ads", "promo"]
+  excluded_authors: ["bot-user", "dependabot[bot]"]
+  min_length: 20
+
+summarization:
+  threshold: 500
+  prompt: "Summarize the following update in 2-3 sentences"
+  huggingface:
+    base_url: "https://api-inference.huggingface.co"
+    model: "facebook/bart-large-cnn"
+    # token: set via APP_AI_AGENT_SUMMARIZATION_HUGGINGFACE_TOKEN only
+
+cache:
+  enabled: true
+  valkey:
+    addrs:
+      - "127.0.0.1:7000"
+      - "127.0.0.1:7001"
+      - "127.0.0.1:7002"
+    # password: set via APP_AI_AGENT_CACHE_VALKEY_PASSWORD only
+    ttl_sec: 86400
+
+reliability:
+  timeout_ms: 30000
+  retry:
+    attempts: 3
+    delay_ms: 500
+    backoff: "exponential"
+    max_delay_ms: 5000
+    retryable_statuses: [429, 502, 503, 504]
+  circuit_breaker:
+    enabled: true
+    name: "ai-agent-huggingface"
+    sliding_window_ms: 30000
+    minimum_calls: 5
+    failure_rate_threshold: 0.7
+    open_state_timeout_ms: 15000
+    half_open_max_calls: 2
+
+telemetry:
+  service_name: "ai-agent"
+  otlp_endpoint: ""  # set via APP_AI_AGENT_TELEMETRY_OTLP_ENDPOINT; empty = no-op
