@@ -31,7 +31,7 @@ import (
 	contractsavro "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/contracts/avro"
 )
 
-// TC-1.1: valid RawLinkUpdate → ai-agent consumer processes → message in link.processed-updates.
+// TC-1.1 valid RawLinkUpdate -> ai-agent consumer processes -> message in link.processed-updates
 func TestAIAgentPipelineE2E(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
@@ -102,7 +102,6 @@ func TestAIAgentPipelineE2E(t *testing.T) {
 	consumerDone := make(chan error, 1)
 	go func() { consumerDone <- consumer.Run(consumerCtx) }()
 
-	// Publish a valid raw event.
 	registryClient, err := contractsavro.NewSchemaRegistryClient(registry.URL, 5*time.Second)
 	require.NoError(t, err)
 	rawSerde, err := contractsavro.NewRawUpdateSerDe(registryClient)
@@ -128,7 +127,6 @@ func TestAIAgentPipelineE2E(t *testing.T) {
 	err = writer.WriteMessages(ctx, segmentio.Message{Value: payload})
 	require.NoError(t, err)
 
-	// Read from processed-updates and verify.
 	reader := segmentio.NewReader(segmentio.ReaderConfig{
 		Brokers: brokers,
 		Topic:   processedTopic,
@@ -162,7 +160,7 @@ func TestAIAgentPipelineE2E(t *testing.T) {
 	}
 }
 
-// TC-1.2: bad payload → DLQ; subsequent valid message → link.processed-updates.
+// TC-1.2: bad payload -> DLQ; subsequent valid message -> link.processed-updates
 func TestAIAgentDLQE2E(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
@@ -296,17 +294,16 @@ func TestAIAgentDLQE2E(t *testing.T) {
 	}
 }
 
-// newAIAgentSchemaRegistry serves both raw-updates and processed-updates subjects.
 func newAIAgentSchemaRegistry(rawTopic, processedTopic string) *httptest.Server {
 	const (
 		rawSchemaID       uint32 = 201
 		processedSchemaID uint32 = 202
 	)
 
-	rawSubjectPath       := fmt.Sprintf("/subjects/%s-value/versions", rawTopic)
+	rawSubjectPath := fmt.Sprintf("/subjects/%s-value/versions", rawTopic)
 	processedSubjectPath := fmt.Sprintf("/subjects/%s-value/versions", processedTopic)
-	rawSchemaPath        := fmt.Sprintf("/schemas/ids/%d", rawSchemaID)
-	processedSchemaPath  := fmt.Sprintf("/schemas/ids/%d", processedSchemaID)
+	rawSchemaPath := fmt.Sprintf("/schemas/ids/%d", rawSchemaID)
+	processedSchemaPath := fmt.Sprintf("/schemas/ids/%d", processedSchemaID)
 
 	schemas := map[string]string{
 		rawSchemaPath:       avroschema.RawLinkUpdateEventSchema,
@@ -339,7 +336,6 @@ func newAIAgentSchemaRegistry(rawTopic, processedTopic string) *httptest.Server 
 			http.NotFound(w, r)
 
 		case r.Method == http.MethodPut:
-			// SetCompatibility — always succeed.
 			_ = json.NewEncoder(w).Encode(struct {
 				Compatibility string `json:"compatibility"`
 			}{Compatibility: "FORWARD"})
@@ -356,5 +352,5 @@ func (noopAISummarizer) Summarize(_ context.Context, text string, _ int) (string
 	return text, nil
 }
 
-// Compile-time check.
+// Compile-time check
 var _ ports.Summarizer = noopAISummarizer{}

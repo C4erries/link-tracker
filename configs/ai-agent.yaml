@@ -30,7 +30,7 @@ filtering:
   min_length: 20
 
 summarization:
-  provider: "yandex"  # "yandex" | "gemini"
+  provider: "truncate"  # "truncate" | "yandex" | "gemini"
   threshold: 500
   prompt: "Summarize the following update in 2-3 sentences"
   yandex:

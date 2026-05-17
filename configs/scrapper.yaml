@@ -32,7 +32,7 @@ bot:
       required_acks: "one"
       schema_registry_url: "http://localhost:8085"
 ai_agent:
-  enabled: false
+  enabled: true
   brokers:
     - "localhost:9092"
   topic: "link.raw-updates"
@@ -84,18 +84,19 @@ cache:
       enabled: false
       ttl_sec: 5
 reliability:
-  timeout_ms: 3000
+  timeout_ms: 5000
   retry:
     attempts: 3
-    delay_ms: 200
+    delay_ms: 500
     backoff: "constant"
-    max_delay_ms: 2000
+    max_delay_ms: 120000  # caps Retry-After wait; GitHub secondary rate limits are typically 60s
     retryable_statuses: [429, 502, 503, 504]
+    last_error_only: true
   circuit_breaker:
     enabled: true
     name: "scrapper"
-    sliding_window_ms: 20000
-    minimum_calls: 10
-    failure_rate_threshold: 0.5
-    open_state_timeout_ms: 10000
-    half_open_max_calls: 3
+    sliding_window_ms: 60000
+    minimum_calls: 5
+    failure_rate_threshold: 0.6
+    open_state_timeout_ms: 30000
+    half_open_max_calls: 1

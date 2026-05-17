@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -349,4 +350,78 @@ func TestTransport_CircuitBreakerHalfOpenToOpen(t *testing.T) {
 
 	_, err = mustGet(t, client, server.URL)
 	require.ErrorIs(t, err, gobreaker.ErrOpenState, "half-open probe failure must reopen breaker")
+}
+
+func TestTransport_RetryAfterHeaderRespected(t *testing.T) {
+	const retryAfterSec = 1
+
+	var hits atomic.Int32
+	stamps := make(chan time.Time, 4)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		stamps <- time.Now()
+		if hits.Add(1) == 1 {
+			w.Header().Set("Retry-After", strconv.Itoa(retryAfterSec))
+			w.WriteHeader(http.StatusTooManyRequests)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+
+	cfg := baseConfig()
+	cfg.Retry.Attempts = 2
+	cfg.Retry.DelayMs = 10
+	cfg.Retry.MaxDelayMs = 5000
+	client, err := reliability.NewHTTPClient(cfg, nil)
+	require.NoError(t, err)
+
+	resp, err := mustGet(t, client, server.URL)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	_, _ = io.Copy(io.Discard, resp.Body)
+	_ = resp.Body.Close()
+
+	close(stamps)
+	var got []time.Time
+	for s := range stamps {
+		got = append(got, s)
+	}
+	require.Len(t, got, 2)
+
+	gap := got[1].Sub(got[0])
+	require.GreaterOrEqual(t, gap, time.Duration(retryAfterSec)*time.Second-50*time.Millisecond,
+		"retry must wait at least Retry-After seconds, got gap=%s", gap)
+}
+
+func TestTransport_CircuitBreakerDoesNotOpenOn429(t *testing.T) {
+	t.Parallel()
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Retry-After", "0")
+		w.WriteHeader(http.StatusTooManyRequests)
+	}))
+	defer server.Close()
+
+	cfg := baseConfig()
+	cfg.Retry.Attempts = 1
+	cfg.Retry.MaxDelayMs = 100
+	cfg.CircuitBreaker = reliability.CircuitBreakerConfig{
+		Enabled:              true,
+		Name:                 "test-cb-429-no-trip",
+		SlidingWindowMs:      2000,
+		MinimumCalls:         3,
+		FailureRateThreshold: 0.5,
+		OpenStateTimeoutMs:   1000,
+		HalfOpenMaxCalls:     1,
+	}
+	client, err := reliability.NewHTTPClient(cfg, nil)
+	require.NoError(t, err)
+
+	for range int(cfg.CircuitBreaker.MinimumCalls) + 5 {
+		_, reqErr := mustGet(t, client, server.URL)
+		require.NotEqual(t, gobreaker.ErrOpenState, reqErr,
+			"circuit breaker must not open on 429, got: %v", reqErr)
+		require.NotErrorIs(t, reqErr, gobreaker.ErrOpenState,
+			"circuit breaker must not open on 429")
+	}
 }

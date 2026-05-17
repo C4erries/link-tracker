@@ -48,6 +48,7 @@ func TestLoad(t *testing.T) {
 		t.Setenv(config.ConfigPathEnvKey, filepath.Join(t.TempDir(), "missing.yaml"))
 		t.Setenv("APP_AI_AGENT_KAFKA_IN_BROKERS", "localhost:9092")
 		t.Setenv("APP_AI_AGENT_KAFKA_OUT_BROKERS", "localhost:9092")
+		t.Setenv("APP_AI_AGENT_SUMMARIZATION_PROVIDER", "yandex")
 		t.Setenv("APP_AI_AGENT_SUMMARIZATION_YANDEX_MODEL_URI", "gpt://test-folder/yandexgpt-lite")
 		t.Setenv("APP_AI_AGENT_SUMMARIZATION_YANDEX_TOKEN", "")
 

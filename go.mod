@@ -21,6 +21,7 @@ require (
 	github.com/testcontainers/testcontainers-go/modules/kafka v0.41.0
 	github.com/valkey-io/valkey-go v1.0.74
 	golang.org/x/net v0.50.0
+	google.golang.org/genai v1.57.0
 	google.golang.org/grpc v1.79.2
 	google.golang.org/protobuf v1.36.11
 )
@@ -34,7 +35,6 @@ require (
 	github.com/googleapis/enterprise-certificate-proxy v0.3.6 // indirect
 	github.com/googleapis/gax-go/v2 v2.15.0 // indirect
 	github.com/gorilla/websocket v1.5.3 // indirect
-	google.golang.org/genai v1.57.0 // indirect
 )
 
 require (

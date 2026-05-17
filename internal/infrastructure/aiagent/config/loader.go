@@ -11,8 +11,9 @@ import (
 type SummarizerProvider string
 
 const (
-	ProviderYandex SummarizerProvider = "yandex"
-	ProviderGemini SummarizerProvider = "gemini"
+	ProviderTruncate SummarizerProvider = "truncate"
+	ProviderYandex   SummarizerProvider = "yandex"
+	ProviderGemini   SummarizerProvider = "gemini"
 )
 
 const (
@@ -40,7 +41,7 @@ const (
 
 	DefaultSummarizationThreshold = 500
 	DefaultSummarizationPrompt    = "Summarize the following update in 2-3 sentences"
-	DefaultSummarizerProvider     = ProviderYandex
+	DefaultSummarizerProvider     = ProviderTruncate
 	DefaultYandexBaseURL          = "https://llm.api.cloud.yandex.net"
 	DefaultYandexTemperature      = 0.3
 	DefaultGeminiBaseURL          = "https://generativelanguage.googleapis.com"
@@ -201,6 +202,8 @@ func (c *Config) validate() error {
 	}
 
 	switch c.Summarization.Provider {
+	case ProviderTruncate:
+		// no extra fields required
 	case ProviderYandex:
 		if c.Summarization.Yandex.BaseURL == "" {
 			return errors.New("summarization.yandex.base_url is required")
@@ -226,7 +229,8 @@ func (c *Config) validate() error {
 			return errors.New("summarization.gemini.token is required (set APP_AI_AGENT_SUMMARIZATION_GEMINI_TOKEN)")
 		}
 	default:
-		return fmt.Errorf("summarization.provider must be %q or %q; got %q", ProviderYandex, ProviderGemini, c.Summarization.Provider)
+		return fmt.Errorf("summarization.provider must be one of %q, %q, %q; got %q",
+			ProviderTruncate, ProviderYandex, ProviderGemini, c.Summarization.Provider)
 	}
 
 	if c.Cache.Enabled && c.Cache.Valkey.TTLSec <= 0 {

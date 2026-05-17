@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/avast/retry-go/v5"
@@ -61,19 +62,28 @@ type retryRT struct {
 
 func (rt *retryRT) RoundTrip(req *http.Request) (*http.Response, error) {
 	var resp *http.Response
+	var retryAfterDelay time.Duration
 
-	var delayType retry.DelayTypeFunc
+	var baseDelayType retry.DelayTypeFunc
 	switch rt.cfg.Backoff {
 	case BackoffConstant:
-		delayType = retry.FixedDelay
+		baseDelayType = retry.FixedDelay
 	case BackoffExponential:
-		delayType = retry.BackOffDelay
+		baseDelayType = retry.BackOffDelay
 	}
+
 	retrier := retry.New(
 		retry.Context(req.Context()),
 		retry.Attempts(rt.cfg.Attempts),
 		retry.Delay(time.Duration(rt.cfg.DelayMs)*time.Millisecond),
-		retry.DelayType(delayType),
+		retry.DelayType(func(n uint, err error, config retry.DelayContext) time.Duration {
+			if retryAfterDelay > 0 {
+				d := retryAfterDelay
+				retryAfterDelay = 0
+				return d
+			}
+			return baseDelayType(n, err, config)
+		}),
 		retry.MaxDelay(time.Duration(rt.cfg.MaxDelayMs)*time.Millisecond),
 		retry.LastErrorOnly(rt.cfg.LastErrorOnly),
 		retry.RetryIf(func(err error) bool {
@@ -101,7 +111,9 @@ func (rt *retryRT) RoundTrip(req *http.Request) (*http.Response, error) {
 			resp = r
 			return nil
 		}
-
+		if r.StatusCode == http.StatusTooManyRequests {
+			retryAfterDelay = parseRetryAfter(r.Header)
+		}
 		_, _ = io.Copy(io.Discard, r.Body)
 		_ = r.Body.Close()
 
@@ -111,6 +123,24 @@ func (rt *retryRT) RoundTrip(req *http.Request) (*http.Response, error) {
 		return nil, fmt.Errorf("retry transport: %w", err)
 	}
 	return resp, nil
+}
+
+// parseRetryAfter extracts the wait duration from Retry-After (seconds) or
+// X-RateLimit-Reset (Unix timestapm) headers. Returns 0 if neither is presnt
+func parseRetryAfter(h http.Header) time.Duration {
+	if v := h.Get("Retry-After"); v != "" {
+		if secs, err := strconv.Atoi(v); err == nil && secs > 0 {
+			return time.Duration(secs) * time.Second
+		}
+	}
+	if v := h.Get("X-RateLimit-Reset"); v != "" {
+		if ts, err := strconv.ParseInt(v, 10, 64); err == nil {
+			if d := time.Until(time.Unix(ts, 0)); d > 0 {
+				return d
+			}
+		}
+	}
+	return 0
 }
 
 type cbRT struct {
@@ -146,7 +176,12 @@ func newBreaker(cfg CircuitBreakerConfig) *gobreaker.CircuitBreaker[*http.Respon
 			return rate >= cfg.FailureRateThreshold
 		},
 		IsSuccessful: func(err error) bool {
-			return err == nil || errors.Is(err, context.Canceled)
+			if err == nil || errors.Is(err, context.Canceled) {
+				return true
+			}
+
+			var sce *StatusCodeError
+			return errors.As(err, &sce) && sce.Code == http.StatusTooManyRequests
 		},
 	}
 
