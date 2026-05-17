@@ -1,0 +1,74 @@
+package command
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"unicode/utf8"
+
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/aiagent/ports"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain/aiagent/filter"
+)
+
+type RawLinkUpdate struct {
+	LinkID      int64
+	URL         string
+	Description string
+	Author      string
+	TgChatIDs   []int64
+}
+
+type ProcessRawUpdateHandler struct {
+	filter     *filter.Pipeline
+	summarizer ports.Summarizer
+	publisher  ports.ProcessedUpdatePublisher
+	threshold  int
+	logger     *slog.Logger
+}
+
+func NewProcessRawUpdateHandler(
+	f *filter.Pipeline,
+	s ports.Summarizer,
+	p ports.ProcessedUpdatePublisher,
+	threshold int,
+	logger *slog.Logger,
+) *ProcessRawUpdateHandler {
+	return &ProcessRawUpdateHandler{
+		filter:     f,
+		summarizer: s,
+		publisher:  p,
+		threshold:  threshold,
+		logger:     logger,
+	}
+}
+
+func (h *ProcessRawUpdateHandler) Handle(ctx context.Context, update RawLinkUpdate) error {
+	result := h.filter.Apply(update.Description, update.Author)
+	if !result.Passed {
+		h.logger.DebugContext(ctx, "update filtered out",
+			slog.String("reason", string(result.Reason)),
+			slog.Int64("linkId", update.LinkID),
+		)
+		return nil
+	}
+
+	description := update.Description
+	if utf8.RuneCountInString(description) > h.threshold {
+		summary, err := h.summarizer.Summarize(ctx, description, h.threshold)
+		if err != nil {
+			return fmt.Errorf("summarize: %w", err)
+		}
+		description = summary
+	}
+
+	if err := h.publisher.Publish(ctx, ports.ProcessedUpdate{
+		LinkID:      update.LinkID,
+		Description: description,
+		TgChatIDs:   update.TgChatIDs,
+		Priority:    ports.PriorityNormal,
+	}); err != nil {
+		return fmt.Errorf("publish: %w", err)
+	}
+
+	return nil
+}
