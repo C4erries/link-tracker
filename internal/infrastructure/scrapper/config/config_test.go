@@ -86,6 +86,16 @@ func TestLoad(t *testing.T) {
 					},
 				},
 			},
+			AIAgent: config.AIAgentConfig{
+				Enabled:           config.DefaultAIAgentEnabled,
+				Topic:             config.DefaultAIAgentTopic,
+				ClientID:          config.DefaultAIAgentClientID,
+				DialTimeoutSec:    config.DefaultAIAgentDialTimeoutSec,
+				WriteTimeoutSec:   config.DefaultAIAgentWriteTimeoutSec,
+				BatchTimeoutMs:    config.DefaultAIAgentBatchTimeoutMs,
+				RequiredAcks:      config.DefaultAIAgentRequiredAcks,
+				SchemaRegistryURL: config.DefaultAIAgentSchemaRegistryURL,
+			},
 			Metadata: config.MetadataConfig{
 				TimeoutSec: config.DefaultMetadataTimeoutSec,
 			},
@@ -189,6 +199,16 @@ scheduler:
 						SchemaRegistryURL: config.DefaultBotKafkaSchemaRegistryURL,
 					},
 				},
+			},
+			AIAgent: config.AIAgentConfig{
+				Enabled:           config.DefaultAIAgentEnabled,
+				Topic:             config.DefaultAIAgentTopic,
+				ClientID:          config.DefaultAIAgentClientID,
+				DialTimeoutSec:    config.DefaultAIAgentDialTimeoutSec,
+				WriteTimeoutSec:   config.DefaultAIAgentWriteTimeoutSec,
+				BatchTimeoutMs:    config.DefaultAIAgentBatchTimeoutMs,
+				RequiredAcks:      config.DefaultAIAgentRequiredAcks,
+				SchemaRegistryURL: config.DefaultAIAgentSchemaRegistryURL,
 			},
 			Metadata: config.MetadataConfig{
 				TimeoutSec: 8,

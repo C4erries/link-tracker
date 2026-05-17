@@ -35,6 +35,9 @@ type SchemaRegistryClient struct {
 	cacheMu           sync.RWMutex
 	schemaIDBySubject map[string]uint32
 	codecByID         map[uint32]*goavro.Codec
+
+	compatibilityMu  sync.RWMutex
+	compatibilitySet map[string]struct{}
 }
 
 func NewSchemaRegistryClient(rawURL string, timeout time.Duration) (*SchemaRegistryClient, error) {
@@ -68,6 +71,7 @@ func NewSchemaRegistryClientWithHTTPClient(rawURL string, httpClient *http.Clien
 		httpClient:        httpClient,
 		schemaIDBySubject: make(map[string]uint32),
 		codecByID:         make(map[uint32]*goavro.Codec),
+		compatibilitySet:  make(map[string]struct{}),
 	}, nil
 }
 
@@ -187,6 +191,32 @@ func (c *SchemaRegistryClient) SetCompatibility(ctx context.Context, subject, mo
 	if _, err = c.doJSONRequest(ctx, http.MethodPut, endpoint, requestBody); err != nil {
 		return fmt.Errorf("set compatibility subject=%s mode=%s: %w", subject, mode, err)
 	}
+
+	return nil
+}
+
+// EnsureCompatibility calls SetCmpatibility for the given subject onlyy once per client lifetime
+func (c *SchemaRegistryClient) EnsureCompatibility(ctx context.Context, subject, mode string) error {
+	subject = strings.TrimSpace(subject)
+	if subject == "" {
+		return ErrSchemaRegistrySubjectNil
+	}
+
+	c.compatibilityMu.RLock()
+	_, done := c.compatibilitySet[subject]
+	c.compatibilityMu.RUnlock()
+
+	if done {
+		return nil
+	}
+
+	if err := c.SetCompatibility(ctx, subject, mode); err != nil {
+		return err
+	}
+
+	c.compatibilityMu.Lock()
+	c.compatibilitySet[subject] = struct{}{}
+	c.compatibilityMu.Unlock()
 
 	return nil
 }

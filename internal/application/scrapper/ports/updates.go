@@ -20,6 +20,7 @@ type LinkUpdate struct {
 	ID      domain.LinkID
 	LinkURL string
 	Message string
+	Author  string
 	ChatIDs []domain.ChatID
 }
 

@@ -41,11 +41,22 @@ func ToDomainChatIDs(chatIDs []int64) []domain.ChatID {
 }
 
 func LinkUpdateToEvent(update ports.LinkUpdate) LinkUpdateEvent {
+	// Legacy: author is intentionally omitted
 	return LinkUpdateEvent{
 		LinkID:    MapLinkID(update.ID),
 		LinkURL:   update.LinkURL,
 		Message:   update.Message,
 		TgChatIDs: MapChatIDs(update.ChatIDs),
+	}
+}
+
+func LinkUpdateToRawEvent(update ports.LinkUpdate) RawLinkUpdateEvent {
+	return RawLinkUpdateEvent{
+		LinkID:      MapLinkID(update.ID),
+		LinkURL:     update.LinkURL,
+		Description: update.Message,
+		Author:      update.Author,
+		TgChatIDs:   MapChatIDs(update.ChatIDs),
 	}
 }
 

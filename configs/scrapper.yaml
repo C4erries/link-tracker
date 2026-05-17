@@ -31,6 +31,17 @@ bot:
       batch_timeout_ms: 100
       required_acks: "one"
       schema_registry_url: "http://localhost:8085"
+ai_agent:
+  enabled: false
+  brokers:
+    - "localhost:9092"
+  topic: "link.raw-updates"
+  client_id: "scrapper-raw-updates-producer"
+  dial_timeout_sec: 5
+  write_timeout_sec: 5
+  batch_timeout_ms: 100
+  required_acks: "one"
+  schema_registry_url: "http://localhost:8085"
 metadata:
   timeout_sec: 5
   github:

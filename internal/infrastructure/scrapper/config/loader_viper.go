@@ -13,6 +13,15 @@ import (
 )
 
 var scrapperConfigKeys = []string{
+	"ai_agent.enabled",
+	"ai_agent.brokers",
+	"ai_agent.topic",
+	"ai_agent.client_id",
+	"ai_agent.dial_timeout_sec",
+	"ai_agent.write_timeout_sec",
+	"ai_agent.batch_timeout_ms",
+	"ai_agent.required_acks",
+	"ai_agent.schema_registry_url",
 	"api.transport",
 	"http.addr",
 	"grpc.addr",
@@ -96,6 +105,7 @@ func loadWithViper() (Config, error) {
 }
 
 func setScrapperDefaults(v *viper.Viper) {
+	setAIAgentDefaults(v)
 	v.SetDefault("api.transport", DefaultAPITransport)
 	v.SetDefault("http.addr", DefaultHTTPAddr)
 	v.SetDefault("grpc.addr", DefaultGRPCAddr)
@@ -147,6 +157,17 @@ func setReliabilityDefaults(v *viper.Viper) {
 	v.SetDefault("reliability.circuit_breaker.failure_rate_threshold", DefaultReliabilityCBFailureRate)
 	v.SetDefault("reliability.circuit_breaker.open_state_timeout_ms", DefaultReliabilityCBOpenStateTimeoutMs)
 	v.SetDefault("reliability.circuit_breaker.half_open_max_calls", DefaultReliabilityCBHalfOpenMaxCalls)
+}
+
+func setAIAgentDefaults(v *viper.Viper) {
+	v.SetDefault("ai_agent.enabled", DefaultAIAgentEnabled)
+	v.SetDefault("ai_agent.topic", DefaultAIAgentTopic)
+	v.SetDefault("ai_agent.client_id", DefaultAIAgentClientID)
+	v.SetDefault("ai_agent.dial_timeout_sec", DefaultAIAgentDialTimeoutSec)
+	v.SetDefault("ai_agent.write_timeout_sec", DefaultAIAgentWriteTimeoutSec)
+	v.SetDefault("ai_agent.batch_timeout_ms", DefaultAIAgentBatchTimeoutMs)
+	v.SetDefault("ai_agent.required_acks", DefaultAIAgentRequiredAcks)
+	v.SetDefault("ai_agent.schema_registry_url", DefaultAIAgentSchemaRegistryURL)
 }
 
 func setRateLimitDefaults(v *viper.Viper) {

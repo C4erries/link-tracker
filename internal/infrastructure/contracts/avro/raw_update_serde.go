@@ -51,6 +51,10 @@ func (s *RawUpdateSerDe) Encode(ctx context.Context, topic string, event contrac
 
 	subject := topic + "-value"
 
+	if err := s.registry.EnsureCompatibility(ctx, subject, "FORWARD"); err != nil {
+		return nil, fmt.Errorf("ensure forward compatibility for topic=%s: %w", topic, err)
+	}
+
 	schemaID, err := s.registry.RegisterSchema(ctx, subject, s.writerSchema)
 	if err != nil {
 		return nil, fmt.Errorf("register avro schema for topic=%s: %w", topic, err)

@@ -16,6 +16,7 @@ type Config struct {
 	HTTP        HTTPConfig         `mapstructure:"http"`
 	GRPC        GRPCConfig         `mapstructure:"grpc"`
 	Bot         BotConfig          `mapstructure:"bot"`
+	AIAgent     AIAgentConfig      `mapstructure:"ai_agent"`
 	Metadata    MetadataConfig     `mapstructure:"metadata"`
 	Scheduler   SchedulerConfig    `mapstructure:"scheduler"`
 	DB          DBConfig           `mapstructure:"db"`
@@ -47,6 +48,7 @@ func (c *Config) normalize() {
 	c.HTTP.normalize()
 	c.GRPC.normalize()
 	c.Bot.normalize()
+	c.AIAgent.normalize()
 	c.Metadata.normalize()
 	c.DB.normalize()
 	c.Cache.normalize()
@@ -88,6 +90,10 @@ func (c *Config) validate() error {
 	}
 
 	if err := c.HTTP.RateLimit.Validate(); err != nil {
+		return err
+	}
+
+	if err := c.AIAgent.validate(); err != nil {
 		return err
 	}
 

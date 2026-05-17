@@ -297,6 +297,7 @@ func (h *CheckLinkUpdatesHandler) sendLinkUpdates(
 			ID:      link.ID,
 			LinkURL: link.URL,
 			Message: message,
+			Author:  changes[i].Author,
 			ChatIDs: chatIDs,
 		}); err != nil {
 			return sentUpdates, fmt.Errorf("send link update: %w", err)

@@ -23,6 +23,11 @@ func newProcessedUpdateRegistry(t *testing.T, topic string, schemaID uint32) *av
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
+		case r.Method == http.MethodPut && r.URL.Path == "/config/"+topic+"-value":
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(struct {
+				Compatibility string `json:"compatibility"`
+			}{Compatibility: "FORWARD"})
 		case r.Method == http.MethodPost && r.URL.Path == "/subjects/"+topic+"-value/versions":
 			w.Header().Set("Content-Type", "application/json")
 			_ = json.NewEncoder(w).Encode(struct {
@@ -220,6 +225,11 @@ func TestProcessedUpdateSerDeRegisterAndCodecCalls(t *testing.T) {
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
+		case r.Method == http.MethodPut && r.URL.Path == "/config/"+topic+"-value":
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(struct {
+				Compatibility string `json:"compatibility"`
+			}{Compatibility: "FORWARD"})
 		case r.Method == http.MethodPost && r.URL.Path == "/subjects/"+topic+"-value/versions":
 			registerCalls.Add(1)
 			w.Header().Set("Content-Type", "application/json")
