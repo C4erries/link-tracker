@@ -32,10 +32,9 @@ filtering:
 summarization:
   threshold: 500
   prompt: "Summarize the following update in 2-3 sentences"
-  huggingface:
-    base_url: "https://api-inference.huggingface.co"
-    model: "facebook/bart-large-cnn"
-    # token: set via APP_AI_AGENT_SUMMARIZATION_HUGGINGFACE_TOKEN only
+  yandex:
+    base_url: "https://llm.api.cloud.yandex.net"
+    temperature: 0.3
 
 cache:
   enabled: true
@@ -57,7 +56,7 @@ reliability:
     retryable_statuses: [429, 502, 503, 504]
   circuit_breaker:
     enabled: true
-    name: "ai-agent-huggingface"
+    name: "ai-agent-yandex"
     sliding_window_ms: 30000
     minimum_calls: 5
     failure_rate_threshold: 0.7

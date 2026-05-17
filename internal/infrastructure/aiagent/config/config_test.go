@@ -39,19 +39,21 @@ func minimalEnv(t *testing.T) {
 	t.Setenv(config.ConfigPathEnvKey, filepath.Join(t.TempDir(), "missing.yaml"))
 	t.Setenv("APP_AI_AGENT_KAFKA_IN_BROKERS", "localhost:9092")
 	t.Setenv("APP_AI_AGENT_KAFKA_OUT_BROKERS", "localhost:9092")
-	t.Setenv("APP_AI_AGENT_SUMMARIZATION_HUGGINGFACE_TOKEN", "hf-token")
+	t.Setenv("APP_AI_AGENT_SUMMARIZATION_YANDEX_TOKEN", "yandex-token")
+	t.Setenv("APP_AI_AGENT_SUMMARIZATION_YANDEX_MODEL_URI", "gpt://test-folder/yandexgpt-lite")
 }
 
 func TestLoad(t *testing.T) {
-	t.Run("huggingface token is required", func(t *testing.T) {
+	t.Run("yandex token is required", func(t *testing.T) {
 		t.Setenv(config.ConfigPathEnvKey, filepath.Join(t.TempDir(), "missing.yaml"))
 		t.Setenv("APP_AI_AGENT_KAFKA_IN_BROKERS", "localhost:9092")
 		t.Setenv("APP_AI_AGENT_KAFKA_OUT_BROKERS", "localhost:9092")
-		t.Setenv("APP_AI_AGENT_SUMMARIZATION_HUGGINGFACE_TOKEN", "")
+		t.Setenv("APP_AI_AGENT_SUMMARIZATION_YANDEX_MODEL_URI", "gpt://test-folder/yandexgpt-lite")
+		t.Setenv("APP_AI_AGENT_SUMMARIZATION_YANDEX_TOKEN", "")
 
 		_, err := config.Load()
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "summarization.huggingface.token is required")
+		assert.Contains(t, err.Error(), "summarization.yandex.token is required")
 	})
 
 	t.Run("loads from env with defaults", func(t *testing.T) {
@@ -92,10 +94,11 @@ func TestLoad(t *testing.T) {
 			Summarization: config.SummarizationConfig{
 				Threshold: config.DefaultSummarizationThreshold,
 				Prompt:    config.DefaultSummarizationPrompt,
-				HuggingFace: config.HuggingFaceConfig{
-					BaseURL: config.DefaultHuggingFaceBaseURL,
-					Model:   config.DefaultHuggingFaceModel,
-					Token:   "hf-token",
+				Yandex: config.YandexConfig{
+					BaseURL:     config.DefaultYandexBaseURL,
+					ModelURI:    "gpt://test-folder/yandexgpt-lite",
+					Token:       "yandex-token",
+					Temperature: config.DefaultYandexTemperature,
 				},
 			},
 			Cache: config.CacheConfig{
@@ -128,19 +131,21 @@ filtering:
   min_length: 50
 summarization:
   threshold: 1000
-  huggingface:
+  yandex:
     token: yaml-token
+    model_uri: "gpt://yaml-folder/yandexgpt-lite"
 telemetry:
   service_name: "ai-agent-test"
 `)
 
 		t.Setenv(config.ConfigPathEnvKey, configFilePath)
-		t.Setenv("APP_AI_AGENT_SUMMARIZATION_HUGGINGFACE_TOKEN", "env-token")
+		t.Setenv("APP_AI_AGENT_SUMMARIZATION_YANDEX_TOKEN", "env-token")
+		t.Setenv("APP_AI_AGENT_SUMMARIZATION_YANDEX_MODEL_URI", "gpt://env-folder/yandexgpt-lite")
 		t.Setenv("APP_AI_AGENT_FILTERING_MIN_LENGTH", "75")
 
 		got, err := config.Load()
 		require.NoError(t, err)
-		assert.Equal(t, "env-token", got.Summarization.HuggingFace.Token)
+		assert.Equal(t, "env-token", got.Summarization.Yandex.Token)
 		assert.Equal(t, 75, got.Filtering.MinLength)
 		assert.Equal(t, "link.raw-updates-test", got.Kafka.In.Topic)
 		assert.Equal(t, []string{"localhost:9093"}, got.Kafka.In.Brokers)
@@ -161,7 +166,8 @@ telemetry:
 		t.Setenv(config.ConfigPathEnvKey, filepath.Join(t.TempDir(), "missing.yaml"))
 		t.Setenv("APP_AI_AGENT_KAFKA_IN_BROKERS", " , ")
 		t.Setenv("APP_AI_AGENT_KAFKA_OUT_BROKERS", "localhost:9092")
-		t.Setenv("APP_AI_AGENT_SUMMARIZATION_HUGGINGFACE_TOKEN", "hf-token")
+		t.Setenv("APP_AI_AGENT_SUMMARIZATION_YANDEX_TOKEN", "yandex-token")
+		t.Setenv("APP_AI_AGENT_SUMMARIZATION_YANDEX_MODEL_URI", "gpt://test-folder/yandexgpt-lite")
 
 		_, err := config.Load()
 		require.Error(t, err)
@@ -172,7 +178,8 @@ telemetry:
 		t.Setenv(config.ConfigPathEnvKey, filepath.Join(t.TempDir(), "missing.yaml"))
 		t.Setenv("APP_AI_AGENT_KAFKA_IN_BROKERS", "localhost:9092")
 		t.Setenv("APP_AI_AGENT_KAFKA_OUT_BROKERS", "  ")
-		t.Setenv("APP_AI_AGENT_SUMMARIZATION_HUGGINGFACE_TOKEN", "hf-token")
+		t.Setenv("APP_AI_AGENT_SUMMARIZATION_YANDEX_TOKEN", "yandex-token")
+		t.Setenv("APP_AI_AGENT_SUMMARIZATION_YANDEX_MODEL_URI", "gpt://test-folder/yandexgpt-lite")
 
 		_, err := config.Load()
 		require.Error(t, err)

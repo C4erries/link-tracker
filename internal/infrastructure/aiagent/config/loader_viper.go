@@ -36,9 +36,10 @@ var aiAgentConfigKeys = []string{
 	"filtering.min_length",
 	"summarization.threshold",
 	"summarization.prompt",
-	"summarization.huggingface.base_url",
-	"summarization.huggingface.model",
-	"summarization.huggingface.token",
+	"summarization.yandex.base_url",
+	"summarization.yandex.model_uri",
+	"summarization.yandex.token",
+	"summarization.yandex.temperature",
 	"cache.enabled",
 	"cache.valkey.addrs",
 	"cache.valkey.password",
@@ -103,8 +104,8 @@ func setAIAgentDefaults(v *viper.Viper) {
 
 	v.SetDefault("summarization.threshold", DefaultSummarizationThreshold)
 	v.SetDefault("summarization.prompt", DefaultSummarizationPrompt)
-	v.SetDefault("summarization.huggingface.base_url", DefaultHuggingFaceBaseURL)
-	v.SetDefault("summarization.huggingface.model", DefaultHuggingFaceModel)
+	v.SetDefault("summarization.yandex.base_url", DefaultYandexBaseURL)
+	v.SetDefault("summarization.yandex.temperature", DefaultYandexTemperature)
 
 	v.SetDefault("cache.enabled", DefaultCacheEnabled)
 	v.SetDefault("cache.valkey.ttl_sec", DefaultCacheTTLSec)

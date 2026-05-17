@@ -33,8 +33,8 @@ const (
 
 	DefaultSummarizationThreshold = 500
 	DefaultSummarizationPrompt    = "Summarize the following update in 2-3 sentences"
-	DefaultHuggingFaceBaseURL     = "https://api-inference.huggingface.co"
-	DefaultHuggingFaceModel       = "facebook/bart-large-cnn"
+	DefaultYandexBaseURL          = "https://llm.api.cloud.yandex.net"
+	DefaultYandexTemperature      = 0.3
 
 	DefaultCacheEnabled = true
 	DefaultCacheTTLSec  = 86400
@@ -45,7 +45,7 @@ const (
 	DefaultReliabilityRetryBackoff         = reliability.BackoffExponential
 	DefaultReliabilityRetryMaxDelayMs      = 5_000
 	DefaultReliabilityCBEnabled            = true
-	DefaultReliabilityCBName               = "ai-agent-huggingface"
+	DefaultReliabilityCBName               = "ai-agent-yandex"
 	DefaultReliabilityCBSlidingWindowMs    = uint(30_000)
 	DefaultReliabilityCBMinimumCalls       = uint32(5)
 	DefaultReliabilityCBFailureRate        = 0.7
@@ -105,15 +105,16 @@ type FilteringConfig struct {
 }
 
 type SummarizationConfig struct {
-	Threshold   int               `mapstructure:"threshold"`
-	Prompt      string            `mapstructure:"prompt"`
-	HuggingFace HuggingFaceConfig `mapstructure:"huggingface"`
+	Threshold int          `mapstructure:"threshold"`
+	Prompt    string       `mapstructure:"prompt"`
+	Yandex    YandexConfig `mapstructure:"yandex"`
 }
 
-type HuggingFaceConfig struct {
-	BaseURL string `mapstructure:"base_url"`
-	Model   string `mapstructure:"model"`
-	Token   string `mapstructure:"token"`
+type YandexConfig struct {
+	BaseURL     string  `mapstructure:"base_url"`
+	ModelURI    string  `mapstructure:"model_uri"`
+	Token       string  `mapstructure:"token"`
+	Temperature float64 `mapstructure:"temperature"`
 }
 
 type CacheConfig struct {
@@ -162,9 +163,9 @@ func (c *Config) normalize() {
 	c.Kafka.Out.Brokers = normalizeStrings(c.Kafka.Out.Brokers)
 
 	c.Summarization.Prompt = strings.TrimSpace(c.Summarization.Prompt)
-	c.Summarization.HuggingFace.BaseURL = strings.TrimSpace(c.Summarization.HuggingFace.BaseURL)
-	c.Summarization.HuggingFace.Model = strings.TrimSpace(c.Summarization.HuggingFace.Model)
-	c.Summarization.HuggingFace.Token = strings.TrimSpace(c.Summarization.HuggingFace.Token)
+	c.Summarization.Yandex.BaseURL = strings.TrimSpace(c.Summarization.Yandex.BaseURL)
+	c.Summarization.Yandex.ModelURI = strings.TrimSpace(c.Summarization.Yandex.ModelURI)
+	c.Summarization.Yandex.Token = strings.TrimSpace(c.Summarization.Yandex.Token)
 
 	c.Cache.Valkey.Password = strings.TrimSpace(c.Cache.Valkey.Password)
 	c.Cache.Valkey.Addrs = normalizeStrings(c.Cache.Valkey.Addrs)
@@ -186,16 +187,16 @@ func (c *Config) validate() error {
 		return errors.New("summarization.threshold must be greater than zero")
 	}
 
-	if c.Summarization.HuggingFace.BaseURL == "" {
-		return errors.New("summarization.huggingface.base_url is required")
+	if c.Summarization.Yandex.BaseURL == "" {
+		return errors.New("summarization.yandex.base_url is required")
 	}
 
-	if c.Summarization.HuggingFace.Model == "" {
-		return errors.New("summarization.huggingface.model is required")
+	if c.Summarization.Yandex.ModelURI == "" {
+		return errors.New("summarization.yandex.model_uri is required")
 	}
 
-	if c.Summarization.HuggingFace.Token == "" {
-		return errors.New("summarization.huggingface.token is required (set APP_AI_AGENT_SUMMARIZATION_HUGGINGFACE_TOKEN)")
+	if c.Summarization.Yandex.Token == "" {
+		return errors.New("summarization.yandex.token is required (set APP_AI_AGENT_SUMMARIZATION_YANDEX_TOKEN)")
 	}
 
 	if c.Cache.Enabled && c.Cache.Valkey.TTLSec <= 0 {
