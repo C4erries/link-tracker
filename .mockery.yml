@@ -143,3 +143,14 @@ packages:
       filename: "{{.InterfaceName | snakecase}}.go"
     interfaces:
       ResponseCache: {}
+
+  gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/aiagent/ports:
+    config:
+      dir: internal/application/aiagent/ports/mocks
+      pkgname: mocks
+      structname: "{{.InterfaceName}}"
+      filename: "{{.InterfaceName | snakecase}}.go"
+    interfaces:
+      Summarizer: {}
+      SummaryCache: {}
+      ProcessedUpdatePublisher: {}
