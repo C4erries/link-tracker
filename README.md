@@ -141,15 +141,13 @@ go run ./cmd/bot
 
 ## Valkey Cluster
 
-Локальный Valkey Cluster для разработки поднимается в `docker-compose.yml` как 3 primary-ноды без реплик:
+Локальный Valkey Cluster для разработки поднимается в `docker-compose.yml` как 3 primary-ноды без реплик. Ноды живут на общей compose bridge-сети и анонсируют себя по service-name, чтобы MOVED/ASK редиректы корректно резолвились DNS-ом у клиентов в той же сети (`scrapper`, `bot`):
 
-- `127.0.0.1:7000`
-- `127.0.0.1:7001`
-- `127.0.0.1:7002`
+- `valkey-7000:7000`
+- `valkey-7001:7001`
+- `valkey-7002:7002`
 
-`network_mode: host` установлен по доке: https://valkey.io/topics/cluster-tutorial/
-
-Если нужен containerized client внутри compose, ему должен быть доступен announce address кластера. Для load-test таргетов это уже делается автоматически через `host.docker.internal` и host gateway override.
+Хост-порты `7000/7001/7002` опубликованы для ad-hoc `valkey-cli` доступа.
 
 ## Тесты
 

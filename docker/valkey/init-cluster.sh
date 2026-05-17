@@ -2,10 +2,15 @@
 
 set -eu
 
-seed_host=127.0.0.1
-ports="${VALKEY_7000_PORT:-7000} ${VALKEY_7001_PORT:-7001} ${VALKEY_7002_PORT:-7002}"
+nodes="${VALKEY_CLUSTER_NODES:-valkey-7000:7000 valkey-7001:7001 valkey-7002:7002}"
 max_attempts="${VALKEY_CLUSTER_INIT_MAX_ATTEMPTS:-30}"
 password="${VALKEY_PASSWORD:?VALKEY_PASSWORD is required}"
+
+# shellcheck disable=SC2086
+set -- $nodes
+seed="$1"
+seed_host="${seed%:*}"
+seed_port="${seed#*:}"
 
 valkey_cli() {
 	valkey-cli --no-auth-warning -a "$password" "$@"
@@ -13,16 +18,18 @@ valkey_cli() {
 
 echo "Waiting for Valkey nodes to answer PING..."
 
-for port in $ports; do
+for node in $nodes; do
+	host="${node%:*}"
+	port="${node#*:}"
 	attempt=1
 	while [ "$attempt" -le "$max_attempts" ]; do
-		if valkey_cli -h "$seed_host" -p "$port" ping | grep -q PONG; then
-			echo "Valkey node on port $port is ready"
+		if valkey_cli -h "$host" -p "$port" ping 2>/dev/null | grep -q PONG; then
+			echo "Valkey node $host:$port is ready"
 			break
 		fi
 
 		if [ "$attempt" -eq "$max_attempts" ]; then
-			echo "Valkey node on port $port did not become ready in time"
+			echo "Valkey node $host:$port did not become ready in time"
 			exit 1
 		fi
 
@@ -33,17 +40,17 @@ done
 
 echo "Checking current cluster state..."
 
-if valkey_cli -h "$seed_host" -p "${VALKEY_7000_PORT:-7000}" cluster info 2>/dev/null | grep -q 'cluster_state:ok'; then
+if valkey_cli -h "$seed_host" -p "$seed_port" cluster info 2>/dev/null | grep -q 'cluster_state:ok'; then
 	echo "Valkey cluster is already healthy; skipping creation"
 	exit 0
 fi
 
 known_nodes=$(
-	valkey_cli -h "$seed_host" -p "${VALKEY_7000_PORT:-7000}" cluster info 2>/dev/null \
+	valkey_cli -h "$seed_host" -p "$seed_port" cluster info 2>/dev/null \
 		| awk -F: '/cluster_known_nodes/ {gsub(/\r/, "", $2); print $2}'
 )
 slots_assigned=$(
-	valkey_cli -h "$seed_host" -p "${VALKEY_7000_PORT:-7000}" cluster info 2>/dev/null \
+	valkey_cli -h "$seed_host" -p "$seed_port" cluster info 2>/dev/null \
 		| awk -F: '/cluster_slots_assigned/ {gsub(/\r/, "", $2); print $2}'
 )
 
@@ -55,10 +62,9 @@ fi
 
 echo "Creating Valkey cluster with 3 primaries and no replicas..."
 
+# shellcheck disable=SC2086
 valkey_cli --cluster create \
-	"$seed_host:${VALKEY_7000_PORT:-7000}" \
-	"$seed_host:${VALKEY_7001_PORT:-7001}" \
-	"$seed_host:${VALKEY_7002_PORT:-7002}" \
+	$nodes \
 	--cluster-replicas 0 \
 	--cluster-yes
 
@@ -66,7 +72,7 @@ echo "Waiting for cluster_state:ok..."
 
 attempt=1
 while [ "$attempt" -le "$max_attempts" ]; do
-	if valkey_cli -h "$seed_host" -p "${VALKEY_7000_PORT:-7000}" cluster info | grep -q 'cluster_state:ok'; then
+	if valkey_cli -h "$seed_host" -p "$seed_port" cluster info | grep -q 'cluster_state:ok'; then
 		echo "Valkey cluster is ready"
 		exit 0
 	fi

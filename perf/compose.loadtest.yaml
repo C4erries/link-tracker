@@ -9,7 +9,7 @@ services:
       - "${METADATA_MOCK_PORT:-8099}:8099"
 
   db-seed:
-    image: postgres:18-alpine
+    image: postgres:16-alpine
     depends_on:
       postgres:
         condition: service_healthy
@@ -45,8 +45,9 @@ services:
       APP_SCRAPPER_METADATA_STACKOVERFLOW_BASE_URL: http://metadata-mock:8099
       APP_SCRAPPER_SCHEDULER_CHECK_INTERVAL_SEC: 3600
       APP_SCRAPPER_CACHE_ENABLED: ${APP_SCRAPPER_CACHE_ENABLED:-true}
-      APP_SCRAPPER_CACHE_VALKEY_ADDRS: host.docker.internal:7000,host.docker.internal:7001,host.docker.internal:7002
+      APP_SCRAPPER_CACHE_VALKEY_ADDRS: valkey-7000:7000,valkey-7001:7001,valkey-7002:7002
       APP_SCRAPPER_CACHE_VALKEY_CLIENT_SIDE_ENABLED: ${APP_SCRAPPER_CACHE_VALKEY_CLIENT_SIDE_ENABLED:-false}
+      APP_SCRAPPER_HTTP_RATE_LIMIT_ENABLED: ${APP_SCRAPPER_HTTP_RATE_LIMIT_ENABLED:-false}
     depends_on:
       metadata-mock:
         condition: service_started

@@ -13,10 +13,8 @@
 
 - базовый `docker-compose.yml`;
 - override `perf/compose.loadtest.yaml`;
-- поднимает Valkey cluster в host network;
-- переопределяет `VALKEY_BIND_ADDRESS=0.0.0.0`;
-- выставляет `VALKEY_CLUSTER_ANNOUNCE_IP` в host gateway bridge-сети;
-- дает `scrapper` seed-адреса `host.docker.internal:7000,7001,7002`.
+- поднимает Valkey cluster на общей compose bridge-сети, ноды анонсируются по service-name (`valkey-7000/7001/7002`);
+- дает `scrapper` seed-адреса `valkey-7000:7000,valkey-7001:7001,valkey-7002:7002`;
 - запускает `k6` в отдельном контейнере.
 
 Для perf-стенда отдельный env уже лежит в репозитории: `perf/.env.loadtest`.

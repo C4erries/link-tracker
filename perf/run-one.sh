@@ -107,8 +107,6 @@ reset_stack() {
 up_stack() {
     mkdir -p "$results_dir"
 
-    export VALKEY_BIND_ADDRESS=0.0.0.0
-    export VALKEY_CLUSTER_ANNOUNCE_IP=$(docker network inspect bridge --format '{{(index .IPAM.Config 0).Gateway}}')
     export APP_SCRAPPER_CACHE_ENABLED=$cache_enabled
     export APP_SCRAPPER_CACHE_VALKEY_CLIENT_SIDE_ENABLED=$client_side_enabled
 

@@ -161,101 +161,105 @@ services:
     ports:
       - "${SCHEMA_REGISTRY_PORT:-8085}:8081"
 
-  # Local-only Valkey cluster for development.
-  # Host network keeps cluster redirects honest on Linux because nodes can announce host-reachable addresses.
+  # Local Valkey cluster for development.
+  # Nodes live on the default compose bridge network and announce themselves by
+  # service name so MOVED/ASK redirects resolve via DNS for clients on the same
+  # network (scrapper, bot). Host-side ports are still published for ad-hoc
+  # valkey-cli access; note that following cluster redirects from the host will
+  # not work because announce-ip is a service name, not a host-reachable IP.
   valkey-7000:
     image: valkey/valkey:9.0-alpine
-    network_mode: host
     restart: unless-stopped
     command:
       - sh
       - -ec
       - |
         exec valkey-server \
-          --bind ${VALKEY_BIND_ADDRESS:-127.0.0.1} \
-          --port ${VALKEY_7000_PORT:-7000} \
+          --bind 0.0.0.0 \
+          --port 7000 \
           --requirepass ${VALKEY_PASSWORD:?VALKEY_PASSWORD is required} \
           --appendonly yes \
           --dir /data \
           --cluster-enabled yes \
           --cluster-config-file nodes.conf \
           --cluster-node-timeout 5000 \
-          --cluster-announce-ip ${VALKEY_CLUSTER_ANNOUNCE_IP:-127.0.0.1} \
-          --cluster-announce-port ${VALKEY_7000_PORT:-7000} \
-          --cluster-announce-bus-port ${VALKEY_17000_PORT:-17000}
+          --cluster-announce-ip valkey-7000 \
+          --cluster-announce-port 7000 \
+          --cluster-announce-bus-port 17000
     healthcheck:
-      test: ["CMD-SHELL", "valkey-cli --no-auth-warning -a ${VALKEY_PASSWORD:?VALKEY_PASSWORD is required} -h 127.0.0.1 -p ${VALKEY_7000_PORT:-7000} ping | grep -q PONG"]
+      test: ["CMD-SHELL", "valkey-cli --no-auth-warning -a ${VALKEY_PASSWORD:?VALKEY_PASSWORD is required} -h 127.0.0.1 -p 7000 ping | grep -q PONG"]
       interval: 2s
       timeout: 2s
       retries: 20
+    ports:
+      - "${VALKEY_7000_PORT:-7000}:7000"
     volumes:
       - valkey_7000_data:/data
 
   valkey-7001:
     image: valkey/valkey:9.0-alpine
-    network_mode: host
     restart: unless-stopped
     command:
       - sh
       - -ec
       - |
         exec valkey-server \
-          --bind ${VALKEY_BIND_ADDRESS:-127.0.0.1} \
-          --port ${VALKEY_7001_PORT:-7001} \
+          --bind 0.0.0.0 \
+          --port 7001 \
           --requirepass ${VALKEY_PASSWORD:?VALKEY_PASSWORD is required} \
           --appendonly yes \
           --dir /data \
           --cluster-enabled yes \
           --cluster-config-file nodes.conf \
           --cluster-node-timeout 5000 \
-          --cluster-announce-ip ${VALKEY_CLUSTER_ANNOUNCE_IP:-127.0.0.1} \
-          --cluster-announce-port ${VALKEY_7001_PORT:-7001} \
-          --cluster-announce-bus-port ${VALKEY_17001_PORT:-17001}
+          --cluster-announce-ip valkey-7001 \
+          --cluster-announce-port 7001 \
+          --cluster-announce-bus-port 17001
     healthcheck:
-      test: ["CMD-SHELL", "valkey-cli --no-auth-warning -a ${VALKEY_PASSWORD:?VALKEY_PASSWORD is required} -h 127.0.0.1 -p ${VALKEY_7001_PORT:-7001} ping | grep -q PONG"]
+      test: ["CMD-SHELL", "valkey-cli --no-auth-warning -a ${VALKEY_PASSWORD:?VALKEY_PASSWORD is required} -h 127.0.0.1 -p 7001 ping | grep -q PONG"]
       interval: 2s
       timeout: 2s
       retries: 20
+    ports:
+      - "${VALKEY_7001_PORT:-7001}:7001"
     volumes:
       - valkey_7001_data:/data
 
   valkey-7002:
     image: valkey/valkey:9.0-alpine
-    network_mode: host
     restart: unless-stopped
     command:
       - sh
       - -ec
       - |
         exec valkey-server \
-          --bind ${VALKEY_BIND_ADDRESS:-127.0.0.1} \
-          --port ${VALKEY_7002_PORT:-7002} \
+          --bind 0.0.0.0 \
+          --port 7002 \
           --requirepass ${VALKEY_PASSWORD:?VALKEY_PASSWORD is required} \
           --appendonly yes \
           --dir /data \
           --cluster-enabled yes \
           --cluster-config-file nodes.conf \
           --cluster-node-timeout 5000 \
-          --cluster-announce-ip ${VALKEY_CLUSTER_ANNOUNCE_IP:-127.0.0.1} \
-          --cluster-announce-port ${VALKEY_7002_PORT:-7002} \
-          --cluster-announce-bus-port ${VALKEY_17002_PORT:-17002}
+          --cluster-announce-ip valkey-7002 \
+          --cluster-announce-port 7002 \
+          --cluster-announce-bus-port 17002
     healthcheck:
-      test: ["CMD-SHELL", "valkey-cli --no-auth-warning -a ${VALKEY_PASSWORD:?VALKEY_PASSWORD is required} -h 127.0.0.1 -p ${VALKEY_7002_PORT:-7002} ping | grep -q PONG"]
+      test: ["CMD-SHELL", "valkey-cli --no-auth-warning -a ${VALKEY_PASSWORD:?VALKEY_PASSWORD is required} -h 127.0.0.1 -p 7002 ping | grep -q PONG"]
       interval: 2s
       timeout: 2s
       retries: 20
+    ports:
+      - "${VALKEY_7002_PORT:-7002}:7002"
     volumes:
       - valkey_7002_data:/data
 
   valkey-cluster-init:
     image: valkey/valkey:9.0-alpine
-    network_mode: host
     restart: "no"
     environment:
       VALKEY_PASSWORD: ${VALKEY_PASSWORD:?VALKEY_PASSWORD is required}
-      VALKEY_7000_PORT: ${VALKEY_7000_PORT:-7000}
-      VALKEY_7001_PORT: ${VALKEY_7001_PORT:-7001}
-      VALKEY_7002_PORT: ${VALKEY_7002_PORT:-7002}
+      VALKEY_CLUSTER_NODES: ${VALKEY_CLUSTER_NODES:-valkey-7000:7000 valkey-7001:7001 valkey-7002:7002}
       VALKEY_CLUSTER_INIT_MAX_ATTEMPTS: ${VALKEY_CLUSTER_INIT_MAX_ATTEMPTS:-30}
     depends_on:
       valkey-7000:
@@ -325,7 +329,7 @@ services:
       APP_SCRAPPER_DB_POSTGRES_PASSWORD: ${APP_SCRAPPER_DB_POSTGRES_PASSWORD:-${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}}
       APP_SCRAPPER_DB_POSTGRES_SSL_MODE: ${APP_SCRAPPER_DB_POSTGRES_SSL_MODE:-disable}
       APP_SCRAPPER_CACHE_ENABLED: ${APP_SCRAPPER_CACHE_ENABLED:-false}
-      APP_SCRAPPER_CACHE_VALKEY_ADDRS: ${APP_SCRAPPER_CACHE_VALKEY_ADDRS:-host.docker.internal:7000,host.docker.internal:7001,host.docker.internal:7002}
+      APP_SCRAPPER_CACHE_VALKEY_ADDRS: ${APP_SCRAPPER_CACHE_VALKEY_ADDRS:-valkey-7000:7000,valkey-7001:7001,valkey-7002:7002}
       APP_SCRAPPER_CACHE_VALKEY_PASSWORD: ${APP_SCRAPPER_CACHE_VALKEY_PASSWORD:-${VALKEY_PASSWORD:?VALKEY_PASSWORD is required}}
       APP_SCRAPPER_CACHE_VALKEY_TTL_SEC: ${APP_SCRAPPER_CACHE_VALKEY_TTL_SEC:-60}
       APP_SCRAPPER_CACHE_VALKEY_CLIENT_SIDE_ENABLED: ${APP_SCRAPPER_CACHE_VALKEY_CLIENT_SIDE_ENABLED:-false}
