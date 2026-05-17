@@ -1,0 +1,22 @@
+package ports
+
+import "context"
+
+type Priority string
+
+const (
+	PriorityLow    Priority = "LOW"
+	PriorityNormal Priority = "NORMAL"
+	PriorityHigh   Priority = "HIGH"
+)
+
+type ProcessedUpdate struct {
+	LinkID      int64
+	Description string
+	TgChatIDs   []int64
+	Priority    Priority
+}
+
+type ProcessedUpdatePublisher interface {
+	Publish(ctx context.Context, update ProcessedUpdate) error
+}
