@@ -29,7 +29,7 @@ const (
 	DefaultKafkaInDLQTopic          = "link.raw-updates.dlq"
 	DefaultKafkaInSchemaRegistryURL = "http://localhost:8085"
 
-	DefaultKafkaOutTopic             = "link.processed-updates"
+	DefaultKafkaOutTopic             = "link.processed-updates.v2"
 	DefaultKafkaOutClientID          = "ai-agent-processed-producer"
 	DefaultKafkaOutDialTimeoutSec    = 5
 	DefaultKafkaOutWriteTimeoutSec   = 5

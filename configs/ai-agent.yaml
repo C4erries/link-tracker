@@ -16,7 +16,7 @@ kafka:
   out:
     brokers:
       - "localhost:9092"
-    topic: "link.processed-updates"
+    topic: "link.processed-updates.v2"
     client_id: "ai-agent-processed-producer"
     dial_timeout_sec: 5
     write_timeout_sec: 5

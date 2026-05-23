@@ -19,16 +19,16 @@ const (
 	DefaultScrapperTransport                   = TransportHTTP
 	DefaultScrapperGRPCTarget                  = "localhost:8091"
 	DefaultNotificationsTransport              = TransportKafka
-	DefaultNotificationsKafkaTopic             = "link.processed-updates"
-	DefaultNotificationsKafkaGroupID           = "bot-processed-updates-consumer-group"
-	DefaultNotificationsKafkaClientID          = "bot-processed-updates-consumer"
+	DefaultNotificationsKafkaTopic             = "link.processed-updates.v2"
+	DefaultNotificationsKafkaGroupID           = "bot-processed-updates-v2-consumer-group"
+	DefaultNotificationsKafkaClientID          = "bot-processed-updates-v2-consumer"
 	DefaultNotificationsKafkaDialTimeoutSec    = 5
 	DefaultNotificationsKafkaMaxWaitMs         = 500
 	DefaultNotificationsKafkaCommitIntervalMs  = 1000
 	DefaultNotificationsKafkaRetryAttempts     = 3
 	DefaultNotificationsKafkaInitialBackoffMs  = 200
 	DefaultNotificationsKafkaMaxBackoffMs      = 2000
-	DefaultNotificationsKafkaDLQTopic          = "link.processed-updates.dlq"
+	DefaultNotificationsKafkaDLQTopic          = "link.processed-updates.v2.dlq"
 	DefaultNotificationsKafkaSchemaRegistryURL = "http://localhost:8085"
 
 	DefaultSessionTTL     = 30 * time.Minute

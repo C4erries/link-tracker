@@ -28,16 +28,16 @@ notifications:
   kafka:
     brokers:
       - "localhost:9092"
-    topic: "link.processed-updates"
-    group_id: "bot-processed-updates-consumer-group"
-    client_id: "bot-processed-updates-consumer"
+    topic: "link.processed-updates.v2"
+    group_id: "bot-processed-updates-v2-consumer-group"
+    client_id: "bot-processed-updates-v2-consumer"
     dial_timeout_sec: 5
     max_wait_ms: 500
     commit_interval_ms: 1000
     retry_attempts: 3
     initial_backoff_ms: 200
     max_backoff_ms: 2000
-    dlq_topic: "link.processed-updates.dlq"
+    dlq_topic: "link.processed-updates.v2.dlq"
     schema_registry_url: "http://localhost:8085"
 reliability:
   timeout_ms: 3000
