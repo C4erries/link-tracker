@@ -5,8 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"time"
 
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/aiagent/command"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/aiagent/grouping"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain/aiagent/prioritizer"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/aiagent/config"
 	appruntime "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/runtime"
 )
@@ -45,16 +48,31 @@ func NewAIAgentContainer(baseLogger *slog.Logger) (*AIAgentContainer, error) {
 
 	filterPipeline := newFilterPipeline(cfg.Filtering)
 
+	p := prioritizer.New(prioritizer.Rules{
+		HighKeywords: cfg.Prioritization.HighKeywords,
+		LowKeywords:  cfg.Prioritization.LowKeywords,
+	})
+
 	publisher, err := newOutgoingKafka(cfg.Kafka.Out)
 	if err != nil {
 		_ = cacheCloseFn()
 		return nil, fmt.Errorf("build kafka publisher: %w", err)
 	}
 
+	agg := grouping.New(
+		grouping.Config{
+			Window:  time.Duration(cfg.Grouping.WindowMs) * time.Millisecond,
+			MaxSize: cfg.Grouping.MaxSize,
+		},
+		publisher,
+		baseLogger.With(slog.String("component", "grouping_aggregator")),
+	)
+
 	handler := command.NewProcessRawUpdateHandler(
 		filterPipeline,
 		summarizer,
-		publisher,
+		p,
+		agg,
 		cfg.Summarization.Threshold,
 		baseLogger.With(slog.String("component", "process_raw_update")),
 	)
@@ -65,12 +83,14 @@ func NewAIAgentContainer(baseLogger *slog.Logger) (*AIAgentContainer, error) {
 		handler,
 	)
 	if err != nil {
+		_ = agg.Close()
 		_ = publisher.Close()
 		_ = cacheCloseFn()
 		return nil, fmt.Errorf("build kafka consumer: %w", err)
 	}
 
-	closeFn := appruntime.JoinClosers(consumer.Close, publisher.Close, cacheCloseFn)
+	// aggregator must close before publisher so bufefred updates are flushed first
+	closeFn := appruntime.JoinClosers(consumer.Close, agg.Close, publisher.Close, cacheCloseFn)
 
 	return &AIAgentContainer{
 		run:     consumer.Run,

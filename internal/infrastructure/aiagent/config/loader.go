@@ -48,6 +48,9 @@ const (
 	DefaultGeminiModel            = "gemini-2.5-flash-lite"
 	DefaultGeminiTemperature      = 0.3
 
+	DefaultGroupingWindowMs = 30000
+	DefaultGroupingMaxSize  = 100
+
 	DefaultCacheEnabled = true
 	DefaultCacheTTLSec  = 86400
 
@@ -69,11 +72,23 @@ const (
 )
 
 type Config struct {
-	Kafka         KafkaConfig         `mapstructure:"kafka"`
-	Filtering     FilteringConfig     `mapstructure:"filtering"`
-	Summarization SummarizationConfig `mapstructure:"summarization"`
-	Cache         CacheConfig         `mapstructure:"cache"`
-	Reliability   reliability.Config  `mapstructure:"reliability"`
+	Kafka          KafkaConfig          `mapstructure:"kafka"`
+	Filtering      FilteringConfig      `mapstructure:"filtering"`
+	Summarization  SummarizationConfig  `mapstructure:"summarization"`
+	Prioritization PrioritizationConfig `mapstructure:"prioritization"`
+	Grouping       GroupingConfig       `mapstructure:"grouping"`
+	Cache          CacheConfig          `mapstructure:"cache"`
+	Reliability    reliability.Config   `mapstructure:"reliability"`
+}
+
+type PrioritizationConfig struct {
+	HighKeywords []string `mapstructure:"high-keywords"`
+	LowKeywords  []string `mapstructure:"low-keywords"`
+}
+
+type GroupingConfig struct {
+	WindowMs int `mapstructure:"window-ms"`
+	MaxSize  int `mapstructure:"max-size"`
 }
 
 type KafkaConfig struct {
@@ -218,6 +233,10 @@ func (c *Config) validate() error {
 		if err := validateSourceSummarizerConfig(entry, &c.Summarization); err != nil {
 			return err
 		}
+	}
+
+	if c.Grouping.MaxSize < 0 {
+		return errors.New("grouping.max-size must be >= 0 (0 means no cap)")
 	}
 
 	if c.Cache.Enabled && c.Cache.Valkey.TTLSec <= 0 {

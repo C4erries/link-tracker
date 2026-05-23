@@ -24,6 +24,14 @@ kafka:
     required_acks: "one"
     schema_registry_url: "http://localhost:8085"
 
+prioritization:
+  high-keywords: [critical, urgent, breaking, security, fix]
+  low-keywords:  [minor, typo, chore, docs]
+
+grouping:
+  window-ms: 30000
+  max-size: 100
+
 filtering:
   stop_words: ["spam", "ads", "promo"]
   excluded_authors: ["bot-user", "dependabot[bot]"]

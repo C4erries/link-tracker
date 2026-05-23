@@ -8,6 +8,7 @@ import (
 
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/aiagent/ports"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain/aiagent/filter"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain/aiagent/prioritizer"
 )
 
 type RawLinkUpdate struct {
@@ -22,25 +23,36 @@ type RawLinkUpdate struct {
 	TgChatIDs   []int64
 }
 
+type Classifier interface {
+	Classify(text string) prioritizer.Priority
+}
+
+type Submitter interface {
+	Submit(ctx context.Context, upd ports.ProcessedUpdate)
+}
+
 type ProcessRawUpdateHandler struct {
 	filter     *filter.Pipeline
-	summarizer ports.SourceSummarizer
-	publisher  ports.ProcessedUpdatePublisher
+	summarizer ports.Summarizer
+	classifier Classifier
+	submitter  Submitter
 	threshold  int
 	logger     *slog.Logger
 }
 
 func NewProcessRawUpdateHandler(
 	f *filter.Pipeline,
-	s ports.SourceSummarizer,
-	p ports.ProcessedUpdatePublisher,
+	s ports.Summarizer,
+	c Classifier,
+	submitter Submitter,
 	threshold int,
 	logger *slog.Logger,
 ) *ProcessRawUpdateHandler {
 	return &ProcessRawUpdateHandler{
 		filter:     f,
 		summarizer: s,
-		publisher:  p,
+		classifier: c,
+		submitter:  submitter,
 		threshold:  threshold,
 		logger:     logger,
 	}
@@ -64,7 +76,7 @@ func (h *ProcessRawUpdateHandler) Handle(ctx context.Context, update RawLinkUpda
 			slog.Int("threshold", h.threshold),
 		)
 
-		summary, err := h.summarizer.Summarize(ctx, update.Source, description, h.threshold)
+		summary, err := h.summarizer.Summarize(ctx, description, h.threshold)
 		if err != nil {
 			return fmt.Errorf("summarize: %w", err)
 		}
@@ -76,20 +88,15 @@ func (h *ProcessRawUpdateHandler) Handle(ctx context.Context, update RawLinkUpda
 		description = summary
 	}
 
-	if err := h.publisher.Publish(ctx, ports.ProcessedUpdate{
+	priority := h.classifier.Classify(description)
+
+	h.submitter.Submit(ctx, ports.ProcessedUpdate{
 		LinkID:      update.LinkID,
 		Description: description,
 		Title:       update.Title,
 		TgChatIDs:   update.TgChatIDs,
-		Priority:    ports.PriorityMedium,
-		Author:      update.Author,
-		CreatedAt:   update.CreatedAt,
-		LinkURL:     update.URL,
-		Kind:        update.Kind,
-		Source:      update.Source,
-	}); err != nil {
-		return fmt.Errorf("publish: %w", err)
-	}
+		Priority:    ports.Priority(priority),
+	})
 
 	return nil
 }

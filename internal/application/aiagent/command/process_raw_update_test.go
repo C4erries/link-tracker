@@ -2,9 +2,9 @@ package command_test
 
 import (
 	"context"
-	"errors"
 	"log/slog"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -13,15 +13,45 @@ import (
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/aiagent/ports"
 	portsmocks "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/aiagent/ports/mocks"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain/aiagent/filter"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain/aiagent/prioritizer"
 )
 
-const testSummarizeThreshold = 20
+const (
+	testSummarizeThreshold = 20
+	// criticalText shoud stay under testSummarizeThreshold runes
+	criticalText = "critical fix" // 12 runes
+)
 
 func newPassPipeline() *filter.Pipeline {
 	return filter.NewPipeline(filter.Rules{})
 }
 
 func noopLogger() *slog.Logger { return slog.Default() }
+
+// always returns medium
+func defaultPrioritizer() *prioritizer.Prioritizer {
+	return prioritizer.New(prioritizer.Rules{})
+}
+
+// captureSubmitter is a spy that records all Submit calls
+type captureSubmitter struct {
+	mu   sync.Mutex
+	upds []ports.ProcessedUpdate
+}
+
+func (s *captureSubmitter) Submit(_ context.Context, upd ports.ProcessedUpdate) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.upds = append(s.upds, upd)
+}
+
+func (s *captureSubmitter) all() []ports.ProcessedUpdate {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]ports.ProcessedUpdate, len(s.upds))
+	copy(out, s.upds)
+	return out
+}
 
 // TC-3.1
 func TestProcessRawUpdate_LongText_SummarizerCalled(t *testing.T) {
@@ -31,19 +61,11 @@ func TestProcessRawUpdate_LongText_SummarizerCalled(t *testing.T) {
 	const summary = "short summary"
 	const source = "github_repo"
 
-	summarizer := portsmocks.NewSourceSummarizer(t)
-	publisher := portsmocks.NewProcessedUpdatePublisher(t)
+	summarizer := portsmocks.NewSummarizer(t)
+	summarizer.EXPECT().Summarize(context.Background(), longText, testSummarizeThreshold).Return(summary, nil)
 
-	summarizer.EXPECT().Summarize(context.Background(), source, longText, testSummarizeThreshold).Return(summary, nil)
-	publisher.EXPECT().Publish(context.Background(), ports.ProcessedUpdate{
-		LinkID:      1,
-		Description: summary,
-		TgChatIDs:   []int64{42},
-		Priority:    ports.PriorityMedium,
-		Source:      source,
-	}).Return(nil)
-
-	h := command.NewProcessRawUpdateHandler(newPassPipeline(), summarizer, publisher, testSummarizeThreshold, noopLogger())
+	sub := &captureSubmitter{}
+	h := command.NewProcessRawUpdateHandler(newPassPipeline(), summarizer, defaultPrioritizer(), sub, testSummarizeThreshold, noopLogger())
 	err := h.Handle(context.Background(), command.RawLinkUpdate{
 		LinkID:      1,
 		Description: longText,
@@ -52,6 +74,12 @@ func TestProcessRawUpdate_LongText_SummarizerCalled(t *testing.T) {
 	})
 
 	require.NoError(t, err)
+	require.Equal(t, []ports.ProcessedUpdate{{
+		LinkID:      1,
+		Description: summary,
+		TgChatIDs:   []int64{42},
+		Priority:    ports.PriorityMedium,
+	}}, sub.all())
 }
 
 // TC-3.2
@@ -59,17 +87,10 @@ func TestProcessRawUpdate_ShortText_SummarizerNotCalled(t *testing.T) {
 	t.Parallel()
 
 	shortText := "short"
-	publisher := portsmocks.NewProcessedUpdatePublisher(t)
-	summarizer := portsmocks.NewSourceSummarizer(t)
+	summarizer := portsmocks.NewSummarizer(t)
 
-	publisher.EXPECT().Publish(context.Background(), ports.ProcessedUpdate{
-		LinkID:      2,
-		Description: shortText,
-		TgChatIDs:   []int64{7},
-		Priority:    ports.PriorityMedium,
-	}).Return(nil)
-
-	h := command.NewProcessRawUpdateHandler(newPassPipeline(), summarizer, publisher, testSummarizeThreshold, noopLogger())
+	sub := &captureSubmitter{}
+	h := command.NewProcessRawUpdateHandler(newPassPipeline(), summarizer, defaultPrioritizer(), sub, testSummarizeThreshold, noopLogger())
 	err := h.Handle(context.Background(), command.RawLinkUpdate{
 		LinkID:      2,
 		Description: shortText,
@@ -77,17 +98,23 @@ func TestProcessRawUpdate_ShortText_SummarizerNotCalled(t *testing.T) {
 	})
 
 	require.NoError(t, err)
+	require.Equal(t, []ports.ProcessedUpdate{{
+		LinkID:      2,
+		Description: shortText,
+		TgChatIDs:   []int64{7},
+		Priority:    ports.PriorityMedium,
+	}}, sub.all())
 }
 
 // TC-3.3
-func TestProcessRawUpdate_Filtered_PublisherNotCalled(t *testing.T) {
+func TestProcessRawUpdate_Filtered_SubmitNotCalled(t *testing.T) {
 	t.Parallel()
 
 	pipeline := filter.NewPipeline(filter.Rules{ExcludedAuthors: []string{"bot"}})
-	summarizer := portsmocks.NewSourceSummarizer(t)
-	publisher := portsmocks.NewProcessedUpdatePublisher(t)
+	summarizer := portsmocks.NewSummarizer(t)
+	sub := &captureSubmitter{}
 
-	h := command.NewProcessRawUpdateHandler(pipeline, summarizer, publisher, testSummarizeThreshold, noopLogger())
+	h := command.NewProcessRawUpdateHandler(pipeline, summarizer, defaultPrioritizer(), sub, testSummarizeThreshold, noopLogger())
 	err := h.Handle(context.Background(), command.RawLinkUpdate{
 		LinkID:      3,
 		Description: "some valid long enough text here",
@@ -96,28 +123,25 @@ func TestProcessRawUpdate_Filtered_PublisherNotCalled(t *testing.T) {
 	})
 
 	require.NoError(t, err)
+	require.Empty(t, sub.all())
 }
 
-// TC-3.4
-func TestProcessRawUpdate_PublishError_Propagates(t *testing.T) {
+// TC-3.4: keyword in description → HIGH priority submitted.
+func TestProcessRawUpdate_HighKeyword_PriorityHigh(t *testing.T) {
 	t.Parallel()
 
-	wantErr := errors.New("kafka unavailable")
-	publisher := portsmocks.NewProcessedUpdatePublisher(t)
-	summarizer := portsmocks.NewSourceSummarizer(t)
+	p := prioritizer.New(prioritizer.Rules{HighKeywords: []string{"critical"}})
+	summarizer := portsmocks.NewSummarizer(t)
+	sub := &captureSubmitter{}
 
-	publisher.EXPECT().Publish(context.Background(), ports.ProcessedUpdate{
-		LinkID:      4,
-		Description: "hi",
-		TgChatIDs:   nil,
-		Priority:    ports.PriorityMedium,
-	}).Return(wantErr)
-
-	h := command.NewProcessRawUpdateHandler(newPassPipeline(), summarizer, publisher, testSummarizeThreshold, noopLogger())
+	h := command.NewProcessRawUpdateHandler(newPassPipeline(), summarizer, p, sub, testSummarizeThreshold, noopLogger())
 	err := h.Handle(context.Background(), command.RawLinkUpdate{
 		LinkID:      4,
-		Description: "hi",
+		Description: criticalText,
+		TgChatIDs:   []int64{9},
 	})
 
-	require.ErrorIs(t, err, wantErr)
+	require.NoError(t, err)
+	require.Len(t, sub.all(), 1)
+	require.Equal(t, ports.PriorityHigh, sub.all()[0].Priority)
 }

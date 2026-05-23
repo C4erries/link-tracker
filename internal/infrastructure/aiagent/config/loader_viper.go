@@ -34,6 +34,10 @@ var aiAgentConfigKeys = []string{
 	"filtering.stop_words",
 	"filtering.excluded_authors",
 	"filtering.min_length",
+	"prioritization.high-keywords",
+	"prioritization.low-keywords",
+	"grouping.window-ms",
+	"grouping.max-size",
 	"summarization.default.provider",
 	"summarization.default.prompt",
 	"summarization.threshold",
@@ -89,6 +93,8 @@ func setAIAgentDefaults(v *viper.Viper) {
 	setReliabilityDefaults(v)
 
 	v.SetDefault("filtering.min_length", DefaultFilteringMinLength)
+	v.SetDefault("grouping.window-ms", DefaultGroupingWindowMs)
+	v.SetDefault("grouping.max-size", DefaultGroupingMaxSize)
 	v.SetDefault("cache.enabled", DefaultCacheEnabled)
 	v.SetDefault("cache.valkey.ttl_sec", DefaultCacheTTLSec)
 }

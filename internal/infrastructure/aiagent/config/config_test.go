@@ -110,6 +110,11 @@ func TestLoad(t *testing.T) {
 					Temperature: config.DefaultGeminiTemperature,
 				},
 			},
+			Prioritization: config.PrioritizationConfig{},
+			Grouping: config.GroupingConfig{
+				WindowMs: config.DefaultGroupingWindowMs,
+				MaxSize:  config.DefaultGroupingMaxSize,
+			},
 			Cache: config.CacheConfig{
 				Enabled: config.DefaultCacheEnabled,
 				Valkey: config.ValkeyConfig{
@@ -288,6 +293,49 @@ summarization:
 		_, err := config.Load()
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "summarization.threshold must be greater than zero")
+	})
+
+	t.Run("prioritization and grouping loaded from yaml", func(t *testing.T) {
+		configFilePath := filepath.Join(t.TempDir(), "ai-agent.yaml")
+		writeFile(t, configFilePath, `
+kafka:
+  in:
+    brokers: ["localhost:9092"]
+  out:
+    brokers: ["localhost:9092"]
+prioritization:
+  high-keywords: [critical, urgent]
+  low-keywords:  [docs, chore]
+grouping:
+  window-ms: 5000
+  max-size: 10
+`)
+		t.Setenv(config.ConfigPathEnvKey, configFilePath)
+
+		got, err := config.Load()
+		require.NoError(t, err)
+		assert.Equal(t, []string{"critical", "urgent"}, got.Prioritization.HighKeywords)
+		assert.Equal(t, []string{"docs", "chore"}, got.Prioritization.LowKeywords)
+		assert.Equal(t, 5000, got.Grouping.WindowMs)
+		assert.Equal(t, 10, got.Grouping.MaxSize)
+	})
+
+	t.Run("grouping max-size negative is rejected", func(t *testing.T) {
+		minimalEnv(t)
+		t.Setenv("APP_AI_AGENT_GROUPING_MAX-SIZE", "-1")
+
+		_, err := config.Load()
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "grouping.max-size must be >= 0")
+	})
+
+	t.Run("grouping window-ms zero means passthrough", func(t *testing.T) {
+		minimalEnv(t)
+		t.Setenv("APP_AI_AGENT_GROUPING_WINDOW-MS", "0")
+
+		got, err := config.Load()
+		require.NoError(t, err)
+		assert.Equal(t, 0, got.Grouping.WindowMs)
 	})
 }
 
