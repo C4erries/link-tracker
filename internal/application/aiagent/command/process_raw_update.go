@@ -79,7 +79,7 @@ func (h *ProcessRawUpdateHandler) Handle(ctx context.Context, update RawLinkUpda
 		LinkID:      update.LinkID,
 		Description: description,
 		TgChatIDs:   update.TgChatIDs,
-		Priority:    ports.PriorityNormal,
+		Priority:    ports.PriorityMedium,
 		Author:      update.Author,
 		CreatedAt:   update.CreatedAt,
 		LinkURL:     update.URL,

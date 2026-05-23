@@ -13,12 +13,12 @@ import (
 )
 
 var (
-	ErrAvroPriorityInvalid = errors.New("avro processed update priority must be LOW, NORMAL or HIGH")
+	ErrAvroPriorityInvalid = errors.New("avro processed update priority must be LOW, MEDIUM or HIGH")
 )
 
 var validPriorities = map[string]struct{}{
 	"LOW":    {},
-	"NORMAL": {},
+	"MEDIUM": {},
 	"HIGH":   {},
 }
 
@@ -62,7 +62,7 @@ func (s *ProcessedUpdateSerDe) Encode(ctx context.Context, topic string, event c
 
 	priority := event.Priority
 	if priority == "" {
-		priority = "NORMAL"
+		priority = "MEDIUM"
 	}
 
 	if _, ok := validPriorities[priority]; !ok {

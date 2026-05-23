@@ -151,7 +151,7 @@ func TestAIAgentPipelineE2E(t *testing.T) {
 	assert.Equal(t, int64(42), got.LinkID)
 	assert.Equal(t, "new release published", got.Description)
 	assert.Equal(t, []int64{1001, 1002}, got.TgChatIDs)
-	assert.Equal(t, "NORMAL", got.Priority)
+	assert.Equal(t, "MEDIUM", got.Priority)
 
 	stopConsumer()
 	select {

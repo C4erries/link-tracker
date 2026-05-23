@@ -101,7 +101,7 @@ func TestScrapperKafkaBotNotificationsE2E(t *testing.T) {
 		LinkID:      42,
 		Description: "link changed",
 		TgChatIDs:   []int64{1001, 1002},
-		Priority:    aiagentports.PriorityNormal,
+		Priority:    aiagentports.PriorityMedium,
 	})
 	require.NoError(t, err)
 

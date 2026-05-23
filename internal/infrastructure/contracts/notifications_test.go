@@ -20,7 +20,7 @@ func TestProcessedLinkUpdateEventNormalize(t *testing.T) {
 		}
 		event.Normalize()
 		assert.Equal(t, "release notes", event.Description)
-		assert.Equal(t, "NORMAL", event.Priority)
+		assert.Equal(t, "MEDIUM", event.Priority)
 	})
 
 	t.Run("trims author, created_at, link_url, kind, source", func(t *testing.T) {
@@ -69,7 +69,7 @@ func TestProcessedLinkUpdateEventValidate(t *testing.T) {
 				LinkID:      1,
 				Description: "some update",
 				TgChatIDs:   []int64{1},
-				Priority:    "NORMAL",
+				Priority:    "MEDIUM",
 			},
 		},
 		{
@@ -77,7 +77,7 @@ func TestProcessedLinkUpdateEventValidate(t *testing.T) {
 			event: contracts.ProcessedLinkUpdateEvent{
 				Description: "   ",
 				TgChatIDs:   []int64{1},
-				Priority:    "NORMAL",
+				Priority:    "MEDIUM",
 			},
 			wantErr: contracts.ErrProcessedDescriptionRequired,
 		},
@@ -85,7 +85,7 @@ func TestProcessedLinkUpdateEventValidate(t *testing.T) {
 			name: "empty chat ids",
 			event: contracts.ProcessedLinkUpdateEvent{
 				Description: "update",
-				Priority:    "NORMAL",
+				Priority:    "MEDIUM",
 			},
 			wantErr: contracts.ErrProcessedChatIDsRequired,
 		},

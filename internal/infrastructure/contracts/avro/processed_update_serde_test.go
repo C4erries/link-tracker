@@ -58,12 +58,12 @@ func TestProcessedUpdateSerDeRoundTrip(t *testing.T) {
 		event contracts.ProcessedLinkUpdateEvent
 	}{
 		{
-			name: "priority NORMAL",
+			name: "priority MEDIUM",
 			event: contracts.ProcessedLinkUpdateEvent{
 				LinkID:      42,
 				Description: "fix: resolved issue",
 				TgChatIDs:   []int64{1001, 1002},
-				Priority:    "NORMAL",
+				Priority:    "MEDIUM",
 			},
 		},
 		{
@@ -85,7 +85,7 @@ func TestProcessedUpdateSerDeRoundTrip(t *testing.T) {
 			},
 		},
 		{
-			name: "empty priority defaults to NORMAL",
+			name: "empty priority defaults to MEDIUM",
 			event: contracts.ProcessedLinkUpdateEvent{
 				LinkID:      1,
 				Description: "some update",
@@ -118,7 +118,7 @@ func TestProcessedUpdateSerDeRoundTrip(t *testing.T) {
 
 			wantPriority := tt.event.Priority
 			if wantPriority == "" {
-				wantPriority = "NORMAL"
+				wantPriority = "MEDIUM"
 			}
 
 			assert.Equal(t, tt.event.LinkID, got.LinkID)
@@ -141,13 +141,13 @@ func TestProcessedUpdateSerDeEncodeErrors(t *testing.T) {
 		{
 			name:    "empty topic",
 			topic:   "",
-			event:   contracts.ProcessedLinkUpdateEvent{TgChatIDs: []int64{1}, Priority: "NORMAL"},
+			event:   contracts.ProcessedLinkUpdateEvent{TgChatIDs: []int64{1}, Priority: "MEDIUM"},
 			wantErr: avro.ErrTopicRequired,
 		},
 		{
 			name:    "empty tgChatIds",
 			topic:   "link.processed-updates",
-			event:   contracts.ProcessedLinkUpdateEvent{TgChatIDs: nil, Priority: "NORMAL"},
+			event:   contracts.ProcessedLinkUpdateEvent{TgChatIDs: nil, Priority: "MEDIUM"},
 			wantErr: avro.ErrAvroChatIDsRequired,
 		},
 		{
@@ -255,7 +255,7 @@ func TestProcessedUpdateSerDeRegisterAndCodecCalls(t *testing.T) {
 	require.NoError(t, err)
 
 	event := contracts.ProcessedLinkUpdateEvent{
-		LinkID: 1, Description: "d", TgChatIDs: []int64{1}, Priority: "NORMAL",
+		LinkID: 1, Description: "d", TgChatIDs: []int64{1}, Priority: "MEDIUM",
 	}
 
 	payload, err := serde.Encode(context.Background(), topic, event)

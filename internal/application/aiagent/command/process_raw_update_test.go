@@ -39,7 +39,7 @@ func TestProcessRawUpdate_LongText_SummarizerCalled(t *testing.T) {
 		LinkID:      1,
 		Description: summary,
 		TgChatIDs:   []int64{42},
-		Priority:    ports.PriorityNormal,
+		Priority:    ports.PriorityMedium,
 		Source:      source,
 	}).Return(nil)
 
@@ -66,7 +66,7 @@ func TestProcessRawUpdate_ShortText_SummarizerNotCalled(t *testing.T) {
 		LinkID:      2,
 		Description: shortText,
 		TgChatIDs:   []int64{7},
-		Priority:    ports.PriorityNormal,
+		Priority:    ports.PriorityMedium,
 	}).Return(nil)
 
 	h := command.NewProcessRawUpdateHandler(newPassPipeline(), summarizer, publisher, testSummarizeThreshold, noopLogger())
@@ -110,7 +110,7 @@ func TestProcessRawUpdate_PublishError_Propagates(t *testing.T) {
 		LinkID:      4,
 		Description: "hi",
 		TgChatIDs:   nil,
-		Priority:    ports.PriorityNormal,
+		Priority:    ports.PriorityMedium,
 	}).Return(wantErr)
 
 	h := command.NewProcessRawUpdateHandler(newPassPipeline(), summarizer, publisher, testSummarizeThreshold, noopLogger())

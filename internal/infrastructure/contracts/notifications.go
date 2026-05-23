@@ -14,7 +14,7 @@ var (
 	ErrLinkUpdateChatIDsRequired    = errors.New("tgChatIds is required")
 	ErrProcessedDescriptionRequired = errors.New("processed event description is required")
 	ErrProcessedChatIDsRequired     = errors.New("processed event tgChatIds is required")
-	ErrProcessedPriorityInvalid     = errors.New("processed event priority must be LOW, NORMAL or HIGH")
+	ErrProcessedPriorityInvalid     = errors.New("processed event priority must be LOW, MEDIUM or HIGH")
 )
 
 type LinkUpdateEvent struct {
@@ -39,7 +39,7 @@ type ProcessedLinkUpdateEvent struct {
 	LinkID      int64   `json:"linkId"`
 	Description string  `json:"description"`
 	TgChatIDs   []int64 `json:"tgChatIds"`
-	Priority    string  `json:"priority"` // LOW | NORMAL | HIGH
+	Priority    string  `json:"priority"` // LOW | MEDIUM | HIGH
 	Author      string  `json:"author"`
 	CreatedAt   string  `json:"created_at"`
 	LinkURL     string  `json:"link_url"`
@@ -49,7 +49,7 @@ type ProcessedLinkUpdateEvent struct {
 
 var validProcessedPriorities = map[string]struct{}{
 	"LOW":    {},
-	"NORMAL": {},
+	"MEDIUM": {},
 	"HIGH":   {},
 }
 
@@ -65,7 +65,7 @@ func (e *ProcessedLinkUpdateEvent) Normalize() {
 	e.Kind = strings.TrimSpace(e.Kind)
 	e.Source = strings.TrimSpace(e.Source)
 	if e.Priority == "" {
-		e.Priority = "NORMAL"
+		e.Priority = "MEDIUM"
 	}
 }
 

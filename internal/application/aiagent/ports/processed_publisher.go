@@ -6,7 +6,7 @@ type Priority string
 
 const (
 	PriorityLow    Priority = "LOW"
-	PriorityNormal Priority = "NORMAL"
+	PriorityMedium Priority = "MEDIUM"
 	PriorityHigh   Priority = "HIGH"
 )
 
