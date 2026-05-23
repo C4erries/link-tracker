@@ -26,10 +26,18 @@ func New(rules Rules) *Prioritizer {
 		low:  make(map[string]struct{}, len(rules.LowKeywords)),
 	}
 	for _, kw := range rules.HighKeywords {
-		p.high[strings.ToLower(kw)] = struct{}{}
+		norm := strings.ToLower(strings.TrimSpace(kw))
+		if norm == "" {
+			continue
+		}
+		p.high[norm] = struct{}{}
 	}
 	for _, kw := range rules.LowKeywords {
-		p.low[strings.ToLower(kw)] = struct{}{}
+		norm := strings.ToLower(strings.TrimSpace(kw))
+		if norm == "" {
+			continue
+		}
+		p.low[norm] = struct{}{}
 	}
 	return p
 }

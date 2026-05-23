@@ -59,6 +59,7 @@ type Aggregator struct {
 	publisher Publisher
 	logger    *slog.Logger
 	newTimer  func(time.Duration) Timer
+	closeErr  error
 }
 
 func New(cfg Config, publisher Publisher, logger *slog.Logger) *Aggregator {
@@ -89,6 +90,16 @@ func (a *Aggregator) Submit(ctx context.Context, upd ports.ProcessedUpdate) {
 	}
 
 	for _, chatID := range upd.TgChatIDs {
+		select {
+		case <-a.closeCh:
+			a.logger.WarnContext(ctx, "grouping: submit after close, dropped",
+				slog.Int64("linkId", upd.LinkID),
+				slog.Int64("chatID", chatID),
+			)
+			return
+		default:
+		}
+
 		msg := submitMsg{
 			chatID: chatID,
 			upd: ports.ProcessedUpdate{
@@ -110,11 +121,12 @@ func (a *Aggregator) Submit(ctx context.Context, upd ports.ProcessedUpdate) {
 	}
 }
 
-// Close flushes all pending buckets synchronously and wait until done
+// Close flushes all pending buckets synchronously and returns the first
+// publish error observed during shutdown (if any)
 func (a *Aggregator) Close() error {
 	close(a.closeCh)
 	<-a.doneCh
-	return nil
+	return a.closeErr
 }
 
 func (a *Aggregator) loop() {
@@ -127,18 +139,24 @@ func (a *Aggregator) loop() {
 	for {
 		select {
 		case msg := <-a.submitCh:
-			a.handleSubmit(ctx, buckets, msg, &nextEpoch)
+			_ = a.handleSubmit(ctx, buckets, msg, &nextEpoch)
 		case msg := <-a.flushCh:
-			a.handleFlush(ctx, buckets, msg)
+			_ = a.handleFlush(ctx, buckets, msg)
 		case <-a.closeCh:
-			a.drainSubmits(ctx, buckets, &nextEpoch)
-			a.flushAll(ctx, buckets)
+			a.recordCloseErr(a.drainSubmits(ctx, buckets, &nextEpoch))
+			a.recordCloseErr(a.flushAll(ctx, buckets))
 			return
 		}
 	}
 }
 
-func (a *Aggregator) handleSubmit(ctx context.Context, buckets map[int64]*bucket, msg submitMsg, nextEpoch *uint64) {
+func (a *Aggregator) recordCloseErr(err error) {
+	if err != nil && a.closeErr == nil {
+		a.closeErr = err
+	}
+}
+
+func (a *Aggregator) handleSubmit(ctx context.Context, buckets map[int64]*bucket, msg submitMsg, nextEpoch *uint64) error {
 	b, exists := buckets[msg.chatID]
 	if !exists {
 		*nextEpoch++
@@ -166,40 +184,49 @@ func (a *Aggregator) handleSubmit(ctx context.Context, buckets map[int64]*bucket
 		b.timer.Stop()
 		updates := b.updates
 		delete(buckets, msg.chatID)
-		a.publish(ctx, msg.chatID, updates)
+		return a.publish(ctx, msg.chatID, updates)
 	}
+
+	return nil
 }
 
-func (a *Aggregator) drainSubmits(ctx context.Context, buckets map[int64]*bucket, nextEpoch *uint64) {
+func (a *Aggregator) drainSubmits(ctx context.Context, buckets map[int64]*bucket, nextEpoch *uint64) error {
+	var firstErr error
 	for {
 		select {
 		case msg := <-a.submitCh:
-			a.handleSubmit(ctx, buckets, msg, nextEpoch)
+			if err := a.handleSubmit(ctx, buckets, msg, nextEpoch); err != nil && firstErr == nil {
+				firstErr = err
+			}
 		default:
-			return
+			return firstErr
 		}
 	}
 }
 
-func (a *Aggregator) flushAll(ctx context.Context, buckets map[int64]*bucket) {
+func (a *Aggregator) flushAll(ctx context.Context, buckets map[int64]*bucket) error {
+	var firstErr error
 	for chatID, b := range buckets {
 		b.timer.Stop()
-		a.publish(ctx, chatID, b.updates)
+		if err := a.publish(ctx, chatID, b.updates); err != nil && firstErr == nil {
+			firstErr = err
+		}
 	}
+	return firstErr
 }
 
-func (a *Aggregator) handleFlush(ctx context.Context, buckets map[int64]*bucket, msg flushMsg) {
+func (a *Aggregator) handleFlush(ctx context.Context, buckets map[int64]*bucket, msg flushMsg) error {
 	b, ok := buckets[msg.chatID]
 	if !ok || b.epoch != msg.epoch {
-		return
+		return nil
 	}
 	delete(buckets, msg.chatID)
-	a.publish(ctx, msg.chatID, b.updates)
+	return a.publish(ctx, msg.chatID, b.updates)
 }
 
-func (a *Aggregator) publish(ctx context.Context, chatID int64, updates []ports.ProcessedUpdate) {
+func (a *Aggregator) publish(ctx context.Context, chatID int64, updates []ports.ProcessedUpdate) error {
 	if len(updates) == 0 {
-		return
+		return nil
 	}
 
 	var merged ports.ProcessedUpdate
@@ -210,13 +237,13 @@ func (a *Aggregator) publish(ctx context.Context, chatID int64, updates []ports.
 		prio := prioritizer.PriorityLow
 		for i, u := range updates {
 			lines[i] = fmt.Sprintf("%d. %s", i+1, u.Description)
-			prio = prioritizer.MaxPriority(prio, prioritizer.Priority(u.Priority))
+			prio = prioritizer.MaxPriority(prio, u.Priority)
 		}
 		merged = ports.ProcessedUpdate{
 			LinkID:      updates[0].LinkID,
 			Description: strings.Join(lines, "\n"),
 			TgChatIDs:   []int64{chatID},
-			Priority:    ports.Priority(prio),
+			Priority:    prio,
 		}
 	}
 
@@ -225,5 +252,7 @@ func (a *Aggregator) publish(ctx context.Context, chatID int64, updates []ports.
 			slog.Int64("chatID", chatID),
 			slog.Any("err", err),
 		)
+		return fmt.Errorf("publish processed update: %w", err)
 	}
+	return nil
 }

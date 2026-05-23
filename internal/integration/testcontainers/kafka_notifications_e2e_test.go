@@ -24,6 +24,7 @@ import (
 	aiagentports "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/aiagent/ports"
 	botcommand "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/bot/command"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain/aiagent/prioritizer"
 	aiagentconfig "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/aiagent/config"
 	kafkaout "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/aiagent/out/kafka"
 	botconfig "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/bot/config"
@@ -101,7 +102,7 @@ func TestScrapperKafkaBotNotificationsE2E(t *testing.T) {
 		LinkID:      42,
 		Description: "link changed",
 		TgChatIDs:   []int64{1001, 1002},
-		Priority:    aiagentports.PriorityMedium,
+		Priority:    prioritizer.PriorityMedium,
 	})
 	require.NoError(t, err)
 

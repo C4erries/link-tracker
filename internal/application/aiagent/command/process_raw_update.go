@@ -68,6 +68,8 @@ func (h *ProcessRawUpdateHandler) Handle(ctx context.Context, update RawLinkUpda
 		return nil
 	}
 
+	priority := h.classifier.Classify(update.Description)
+
 	description := update.Description
 	descRunes := utf8.RuneCountInString(description)
 	if descRunes > h.threshold {
@@ -89,14 +91,12 @@ func (h *ProcessRawUpdateHandler) Handle(ctx context.Context, update RawLinkUpda
 		description = summary
 	}
 
-	priority := h.classifier.Classify(description)
-
 	h.submitter.Submit(ctx, ports.ProcessedUpdate{
 		LinkID:      update.LinkID,
 		Description: description,
 		Title:       update.Title,
 		TgChatIDs:   update.TgChatIDs,
-		Priority:    ports.Priority(priority),
+		Priority:    priority,
 	})
 
 	return nil

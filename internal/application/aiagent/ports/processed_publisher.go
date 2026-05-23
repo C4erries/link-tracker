@@ -1,13 +1,9 @@
 package ports
 
-import "context"
+import (
+	"context"
 
-type Priority string
-
-const (
-	PriorityLow    Priority = "LOW"
-	PriorityMedium Priority = "MEDIUM"
-	PriorityHigh   Priority = "HIGH"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain/aiagent/prioritizer"
 )
 
 type ProcessedUpdate struct {
@@ -15,7 +11,7 @@ type ProcessedUpdate struct {
 	Description string
 	Title       string
 	TgChatIDs   []int64
-	Priority    Priority
+	Priority    prioritizer.Priority
 	Author      string
 	CreatedAt   string
 	LinkURL     string

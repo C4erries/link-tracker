@@ -25,7 +25,7 @@ kafka:
     schema_registry_url: "http://localhost:8085"
 
 prioritization:
-  high-keywords: [critical, urgent, breaking, security, fix]
+  high-keywords: [critical, urgent, breaking, security]
   low-keywords:  [minor, typo, chore, docs]
 
 grouping:

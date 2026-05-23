@@ -89,7 +89,7 @@ func NewAIAgentContainer(baseLogger *slog.Logger) (*AIAgentContainer, error) {
 		return nil, fmt.Errorf("build kafka consumer: %w", err)
 	}
 
-	// aggregator must close before publisher so bufefred updates are flushed first
+	// aggregator must close before publisher so buffered updates are flushed first
 	closeFn := appruntime.JoinClosers(consumer.Close, agg.Close, publisher.Close, cacheCloseFn)
 
 	return &AIAgentContainer{

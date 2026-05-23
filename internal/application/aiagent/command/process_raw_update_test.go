@@ -2,6 +2,7 @@ package command_test
 
 import (
 	"context"
+	"io"
 	"log/slog"
 	"strings"
 	"sync"
@@ -18,7 +19,7 @@ import (
 
 const (
 	testSummarizeThreshold = 20
-	// criticalText shoud stay under testSummarizeThreshold runes
+	// criticalText should stay under testSummarizeThreshold runes
 	criticalText = "critical fix" // 12 runes
 )
 
@@ -26,7 +27,7 @@ func newPassPipeline() *filter.Pipeline {
 	return filter.NewPipeline(filter.Rules{})
 }
 
-func noopLogger() *slog.Logger { return slog.Default() }
+func noopLogger() *slog.Logger { return slog.New(slog.NewTextHandler(io.Discard, nil)) }
 
 // always returns medium
 func defaultPrioritizer() *prioritizer.Prioritizer {
@@ -78,7 +79,7 @@ func TestProcessRawUpdate_LongText_SummarizerCalled(t *testing.T) {
 		LinkID:      1,
 		Description: summary,
 		TgChatIDs:   []int64{42},
-		Priority:    ports.PriorityMedium,
+		Priority:    prioritizer.PriorityMedium,
 	}}, sub.all())
 }
 
@@ -102,7 +103,7 @@ func TestProcessRawUpdate_ShortText_SummarizerNotCalled(t *testing.T) {
 		LinkID:      2,
 		Description: shortText,
 		TgChatIDs:   []int64{7},
-		Priority:    ports.PriorityMedium,
+		Priority:    prioritizer.PriorityMedium,
 	}}, sub.all())
 }
 
@@ -143,5 +144,5 @@ func TestProcessRawUpdate_HighKeyword_PriorityHigh(t *testing.T) {
 
 	require.NoError(t, err)
 	require.Len(t, sub.all(), 1)
-	require.Equal(t, ports.PriorityHigh, sub.all()[0].Priority)
+	require.Equal(t, prioritizer.PriorityHigh, sub.all()[0].Priority)
 }
