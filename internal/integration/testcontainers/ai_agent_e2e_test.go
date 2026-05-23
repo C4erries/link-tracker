@@ -22,9 +22,11 @@ import (
 
 	avroschema "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/api/avro"
 	appcommand "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/aiagent/command"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/aiagent/grouping"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/aiagent/ports"
 	appsummarizer "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/aiagent/summarizer"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain/aiagent/filter"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain/aiagent/prioritizer"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain/aiagent/summarizer"
 	aiagentconfig "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/aiagent/config"
 	kafkain "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/aiagent/in/kafka"
@@ -70,12 +72,17 @@ func TestAIAgentPipelineE2E(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, publisher.Close()) })
 
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	aggregator := grouping.New(grouping.Config{Window: 0}, publisher, logger)
+	t.Cleanup(func() { require.NoError(t, aggregator.Close()) })
+
 	handler := appcommand.NewProcessRawUpdateHandler(
 		filter.NewPipeline(filter.Rules{}),
 		noopAISummarizer{},
-		publisher,
+		prioritizer.New(prioritizer.Rules{}),
+		aggregator,
 		500,
-		slog.New(slog.NewTextHandler(io.Discard, nil)),
+		logger,
 	)
 
 	consumer, err := kafkain.NewConsumer(
@@ -199,12 +206,17 @@ func TestAIAgentDLQE2E(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, publisher.Close()) })
 
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	aggregator := grouping.New(grouping.Config{Window: 0}, publisher, logger)
+	t.Cleanup(func() { require.NoError(t, aggregator.Close()) })
+
 	handler := appcommand.NewProcessRawUpdateHandler(
 		filter.NewPipeline(filter.Rules{}),
 		noopAISummarizer{},
-		publisher,
+		prioritizer.New(prioritizer.Rules{}),
+		aggregator,
 		500,
-		slog.New(slog.NewTextHandler(io.Discard, nil)),
+		logger,
 	)
 
 	consumer, err := kafkain.NewConsumer(
@@ -394,16 +406,21 @@ func TestAIAgentFilteringAndSummarizationE2E(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, publisher.Close()) })
 
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	aggregator := grouping.New(grouping.Config{Window: 0}, publisher, logger)
+	t.Cleanup(func() { require.NoError(t, aggregator.Close()) })
+
 	handler := appcommand.NewProcessRawUpdateHandler(
 		filter.NewPipeline(filter.Rules{
 			MinLength:       10,
 			ExcludedAuthors: []string{"bot-user", "dependabot[bot]"},
 			StopWords:       []string{"spam", "ads", "promo"},
 		}),
-		appsummarizer.NewRouter(nil, summarizer.TruncateSummarizer{}),
-		publisher,
+		summarizer.TruncateSummarizer{},
+		prioritizer.New(prioritizer.Rules{}),
+		aggregator,
 		30,
-		slog.New(slog.NewTextHandler(io.Discard, nil)),
+		logger,
 	)
 
 	consumer, err := kafkain.NewConsumer(
