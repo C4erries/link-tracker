@@ -69,10 +69,11 @@ func (h *ProcessRawUpdateHandler) Handle(ctx context.Context, update RawLinkUpda
 	}
 
 	description := update.Description
-	if utf8.RuneCountInString(description) > h.threshold {
+	descRunes := utf8.RuneCountInString(description)
+	if descRunes > h.threshold {
 		h.logger.DebugContext(ctx, "calling summarizer",
 			slog.Int64("linkId", update.LinkID),
-			slog.Int("descriptionRunes", utf8.RuneCountInString(description)),
+			slog.Int("descriptionRunes", descRunes),
 			slog.Int("threshold", h.threshold),
 		)
 

@@ -152,7 +152,7 @@ func setReliabilityDefaults(v *viper.Viper) {
 
 func setAIAgentEnvBindings(v *viper.Viper) {
 	v.SetEnvPrefix("APP_AI_AGENT")
-	v.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
+	v.SetEnvKeyReplacer(strings.NewReplacer(".", "_", "-", "_"))
 	v.AutomaticEnv()
 
 	for _, key := range aiAgentConfigKeys {

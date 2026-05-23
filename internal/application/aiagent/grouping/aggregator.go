@@ -89,7 +89,7 @@ func (a *Aggregator) Submit(ctx context.Context, upd ports.ProcessedUpdate) {
 	}
 
 	for _, chatID := range upd.TgChatIDs {
-		a.submitCh <- submitMsg{
+		msg := submitMsg{
 			chatID: chatID,
 			upd: ports.ProcessedUpdate{
 				LinkID:      upd.LinkID,
@@ -97,6 +97,15 @@ func (a *Aggregator) Submit(ctx context.Context, upd ports.ProcessedUpdate) {
 				TgChatIDs:   []int64{chatID},
 				Priority:    upd.Priority,
 			},
+		}
+		select {
+		case a.submitCh <- msg:
+		case <-a.closeCh:
+			a.logger.WarnContext(ctx, "grouping: submit after close, dropped",
+				slog.Int64("linkId", upd.LinkID),
+				slog.Int64("chatID", chatID),
+			)
+			return
 		}
 	}
 }
@@ -122,10 +131,8 @@ func (a *Aggregator) loop() {
 		case msg := <-a.flushCh:
 			a.handleFlush(ctx, buckets, msg)
 		case <-a.closeCh:
-			for chatID, b := range buckets {
-				b.timer.Stop()
-				a.publish(ctx, chatID, b.updates)
-			}
+			a.drainSubmits(ctx, buckets, &nextEpoch)
+			a.flushAll(ctx, buckets)
 			return
 		}
 	}
@@ -160,6 +167,24 @@ func (a *Aggregator) handleSubmit(ctx context.Context, buckets map[int64]*bucket
 		updates := b.updates
 		delete(buckets, msg.chatID)
 		a.publish(ctx, msg.chatID, updates)
+	}
+}
+
+func (a *Aggregator) drainSubmits(ctx context.Context, buckets map[int64]*bucket, nextEpoch *uint64) {
+	for {
+		select {
+		case msg := <-a.submitCh:
+			a.handleSubmit(ctx, buckets, msg, nextEpoch)
+		default:
+			return
+		}
+	}
+}
+
+func (a *Aggregator) flushAll(ctx context.Context, buckets map[int64]*bucket) {
+	for chatID, b := range buckets {
+		b.timer.Stop()
+		a.publish(ctx, chatID, b.updates)
 	}
 }
 

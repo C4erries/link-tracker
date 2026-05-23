@@ -322,7 +322,7 @@ grouping:
 
 	t.Run("grouping max-size negative is rejected", func(t *testing.T) {
 		minimalEnv(t)
-		t.Setenv("APP_AI_AGENT_GROUPING_MAX-SIZE", "-1")
+		t.Setenv("APP_AI_AGENT_GROUPING_MAX_SIZE", "-1")
 
 		_, err := config.Load()
 		require.Error(t, err)
@@ -331,7 +331,7 @@ grouping:
 
 	t.Run("grouping window-ms zero means passthrough", func(t *testing.T) {
 		minimalEnv(t)
-		t.Setenv("APP_AI_AGENT_GROUPING_WINDOW-MS", "0")
+		t.Setenv("APP_AI_AGENT_GROUPING_WINDOW_MS", "0")
 
 		got, err := config.Load()
 		require.NoError(t, err)

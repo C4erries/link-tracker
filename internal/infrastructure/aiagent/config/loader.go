@@ -39,7 +39,7 @@ const (
 
 	DefaultFilteringMinLength = 20
 
-	DefaultSummarizationThreshold = 500
+	DefaultSummarizationThreshold = 200
 	DefaultSummarizationPrompt    = "Summarize the following update in 2-3 sentences"
 	DefaultSummarizerProvider     = ProviderTruncate
 	DefaultYandexBaseURL          = "https://llm.api.cloud.yandex.net"
@@ -233,6 +233,10 @@ func (c *Config) validate() error {
 		if err := validateSourceSummarizerConfig(entry, &c.Summarization); err != nil {
 			return err
 		}
+	}
+
+	if c.Grouping.WindowMs < 0 {
+		return errors.New("grouping.window-ms must be >= 0 (0 means pass-through)")
 	}
 
 	if c.Grouping.MaxSize < 0 {
