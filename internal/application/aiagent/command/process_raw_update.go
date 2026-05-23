@@ -54,10 +54,21 @@ func (h *ProcessRawUpdateHandler) Handle(ctx context.Context, update RawLinkUpda
 
 	description := update.Description
 	if utf8.RuneCountInString(description) > h.threshold {
+		h.logger.DebugContext(ctx, "calling summarizer",
+			slog.Int64("linkId", update.LinkID),
+			slog.Int("descriptionRunes", utf8.RuneCountInString(description)),
+			slog.Int("threshold", h.threshold),
+		)
+
 		summary, err := h.summarizer.Summarize(ctx, description, h.threshold)
 		if err != nil {
 			return fmt.Errorf("summarize: %w", err)
 		}
+
+		h.logger.DebugContext(ctx, "summarizer responded",
+			slog.Int64("linkId", update.LinkID),
+			slog.Int("summaryRunes", utf8.RuneCountInString(summary)),
+		)
 		description = summary
 	}
 

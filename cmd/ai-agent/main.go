@@ -7,10 +7,11 @@ import (
 
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/aiagent/di"
 	appruntime "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/runtime"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/logger"
 )
 
 func main() {
-	baseLogger := slog.Default().With(slog.String("service", "ai-agent"))
+	baseLogger := logger.New("ai-agent")
 	mainLogger := baseLogger.With(slog.String("component", "main"))
 
 	if err := run(baseLogger); err != nil {

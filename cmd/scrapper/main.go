@@ -7,10 +7,11 @@ import (
 
 	appruntime "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/runtime"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/scrapper/di"
+	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/logger"
 )
 
 func main() {
-	baseLogger := slog.Default().With(slog.String("service", "scrapper"))
+	baseLogger := logger.New("scrapper")
 	mainLogger := baseLogger.With(slog.String("component", "main"))
 
 	if err := run(baseLogger); err != nil {

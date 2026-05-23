@@ -352,6 +352,7 @@ services:
       APP_SCRAPPER_CACHE_VALKEY_TTL_SEC: ${APP_SCRAPPER_CACHE_VALKEY_TTL_SEC:-60}
       APP_SCRAPPER_CACHE_VALKEY_CLIENT_SIDE_ENABLED: ${APP_SCRAPPER_CACHE_VALKEY_CLIENT_SIDE_ENABLED:-false}
       APP_SCRAPPER_CACHE_VALKEY_CLIENT_SIDE_TTL_SEC: ${APP_SCRAPPER_CACHE_VALKEY_CLIENT_SIDE_TTL_SEC:-5}
+      APP_LOG_LEVEL: ${APP_LOG_LEVEL:-debug}
       APP_SCRAPPER_AI_AGENT_ENABLED: ${APP_SCRAPPER_AI_AGENT_ENABLED:-true}
       APP_SCRAPPER_AI_AGENT_BROKERS: ${APP_SCRAPPER_AI_AGENT_BROKERS:-kafka-1:9092,kafka-2:9092,kafka-3:9092}
       APP_SCRAPPER_AI_AGENT_TOPIC: ${APP_SCRAPPER_AI_AGENT_TOPIC:-link.raw-updates}
@@ -384,6 +385,7 @@ services:
       schema-registry:
         condition: service_started
     environment:
+      APP_LOG_LEVEL: ${APP_LOG_LEVEL:-debug}
       APP_BOT_CONFIG_PATH: /app/configs/bot.yaml
       APP_BOT_TELEGRAM_TOKEN: ${APP_BOT_TELEGRAM_TOKEN:?APP_BOT_TELEGRAM_TOKEN is required}
       APP_BOT_HTTP_ADDR: :8080
@@ -429,6 +431,7 @@ services:
       valkey-cluster-init:
         condition: service_completed_successfully
     environment:
+      APP_LOG_LEVEL: ${APP_LOG_LEVEL:-debug}
       APP_AI_AGENT_CONFIG_PATH: /app/configs/ai-agent.yaml
       APP_AI_AGENT_KAFKA_IN_BROKERS: ${APP_AI_AGENT_KAFKA_IN_BROKERS:-kafka-1:9092,kafka-2:9092,kafka-3:9092}
       APP_AI_AGENT_KAFKA_IN_TOPIC: ${APP_AI_AGENT_KAFKA_IN_TOPIC:-link.raw-updates}
