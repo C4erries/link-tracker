@@ -31,7 +31,7 @@ filtering:
 
 summarization:
   provider: "truncate"  # "truncate" | "yandex" | "gemini"
-  threshold: 500
+  threshold: 200
   prompt: "Summarize the following update in 2-3 sentences"
   yandex:
     base_url: "https://llm.api.cloud.yandex.net"
