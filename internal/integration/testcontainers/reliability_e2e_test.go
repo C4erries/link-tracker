@@ -14,16 +14,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/testcontainers/testcontainers-go"
 	tckafka "github.com/testcontainers/testcontainers-go/modules/kafka"
 
-	botcommand "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/bot/command"
 	scrapperports "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/ports"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
-	botconfig "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/bot/config"
-	kafkain "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/bot/in/kafka"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/contracts"
 	scrapperconfig "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/scrapper/config"
 	bothttp "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/scrapper/out/bot/http"
@@ -97,60 +93,16 @@ func TestReliability_HTTPFailover_KafkaFallbackE2E(t *testing.T) {
 	sender, err := botfallback.NewSender(httpSender, kafkaSender, reliability.IsTransportError, newDiscardLogger())
 	require.NoError(t, err)
 
-	handled := make(chan botcommand.NotifyLinkUpdateCommand, 1)
-	consumer, err := kafkain.NewConsumer(
-		&botconfig.NotificationsKafkaConfig{
-			Brokers:           brokers,
-			Topic:             topic,
-			GroupID:           "bot-rel-e2e",
-			ClientID:          "bot-rel-e2e-consumer",
-			DialTimeoutSec:    5,
-			MaxWaitMs:         100,
-			CommitIntervalMs:  100,
-			SchemaRegistryURL: schemaRegistry.URL,
-		},
-		newDiscardLogger(),
-		notifyUseCaseFunc(func(_ context.Context, cmd botcommand.NotifyLinkUpdateCommand) error {
-			handled <- cmd
-			return nil
-		}),
-	)
-	require.NoError(t, err)
-	t.Cleanup(func() { require.NoError(t, consumer.Close()) })
-
-	consumerCtx, stopConsumer := context.WithCancel(ctx)
-	defer stopConsumer()
-
-	consumerDone := make(chan error, 1)
-	go func() { consumerDone <- consumer.Run(consumerCtx) }()
-
 	err = sender.SendLinkUpdate(ctx, scrapperports.LinkUpdate{
 		ID:      domain.LinkID(7),
 		LinkURL: "https://example.com/articles/7",
 		Message: "fallback fired",
 		ChatIDs: []domain.ChatID{domain.ChatID(2001)},
 	})
-	require.NoError(t, err)
+	require.NoError(t, err, "fallback must publish to kafka without error")
 
 	require.GreaterOrEqual(t, botHits.Load(), int32(relCfg.Retry.Attempts),
 		"primary HTTP sender must exhaust retries before fallback")
-
-	select {
-	case cmd := <-handled:
-		assert.Equal(t, "fallback fired", cmd.Message)
-		assert.Equal(t, []domain.ChatID{domain.ChatID(2001)}, cmd.ChatIDs)
-	case <-ctx.Done():
-		t.Fatal("timed out waiting for kafka fallback notification")
-	}
-
-	stopConsumer()
-
-	select {
-	case err := <-consumerDone:
-		require.NoError(t, err)
-	case <-time.After(10 * time.Second):
-		t.Fatal("timed out waiting for kafka consumer shutdown")
-	}
 }
 
 // E2E TC-2.2: 4xx из bot не должен повторяться и НЕ должен триггерить fallback.

@@ -72,3 +72,19 @@ func TestEventToNotifyLinkUpdateCommand(t *testing.T) {
 		ChatIDs: []domain.ChatID{11, 22},
 	}, got)
 }
+
+func TestProcessedEventToNotifyLinkUpdateCommand(t *testing.T) {
+	t.Parallel()
+
+	got := contracts.ProcessedEventToNotifyLinkUpdateCommand(contracts.ProcessedLinkUpdateEvent{
+		LinkID:      10,
+		Description: "release v1.2.3",
+		TgChatIDs:   []int64{11, 22},
+		Priority:    "HIGH",
+	})
+
+	assert.Equal(t, botcommand.NotifyLinkUpdateCommand{
+		Message: "release v1.2.3",
+		ChatIDs: []domain.ChatID{11, 22},
+	}, got)
+}

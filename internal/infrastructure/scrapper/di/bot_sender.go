@@ -1,7 +1,6 @@
 package di
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -22,28 +21,8 @@ type botSenderDependencies struct {
 	closeFn func() error
 }
 
-// multicastSender fans out SendLinkUpdate both primary and secondary senders
-// Secndary (agent) failures are logged and do not block the primary path
-type multicastSender struct {
-	primary   appports.LinkUpdateSender
-	secondary appports.LinkUpdateSender
-	logger    *slog.Logger
-}
-
-func (m *multicastSender) SendLinkUpdate(ctx context.Context, update appports.LinkUpdate) error {
-	if err := m.secondary.SendLinkUpdate(ctx, update); err != nil {
-		m.logger.Error("ai-agent sender failed (best-effort)", "error", err)
-	}
-
-	if err := m.primary.SendLinkUpdate(ctx, update); err != nil {
-		return fmt.Errorf("primary sender: %w", err)
-	}
-
-	return nil
-}
-
 func wrapWithAIAgentSender(
-	logger *slog.Logger,
+	_ *slog.Logger,
 	cfg *config.AIAgentConfig,
 	primary appports.LinkUpdateSender,
 	primaryCloseFn func() error,
@@ -57,15 +36,13 @@ func wrapWithAIAgentSender(
 		return botSenderDependencies{}, fmt.Errorf("create ai-agent kafka sender: %w", err)
 	}
 
+	if primaryCloseFn != nil {
+		_ = primaryCloseFn()
+	}
+
 	return botSenderDependencies{
-		sender: &multicastSender{
-			primary:   primary,
-			secondary: aiSender,
-			logger:    logger,
-		},
-		closeFn: func() error {
-			return errors.Join(primaryCloseFn(), aiSender.Close())
-		},
+		sender:  aiSender,
+		closeFn: aiSender.Close,
 	}, nil
 }
 

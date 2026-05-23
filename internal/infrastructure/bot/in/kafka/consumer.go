@@ -26,7 +26,7 @@ type (
 	RetryPolicy      = kafkaconsumer.RetryPolicy
 	MessageCommitter = kafkaconsumer.MessageCommitter
 	DLQPublisher     = kafkaconsumer.DLQPublisher
-	Consumer         = kafkaconsumer.Consumer[contracts.LinkUpdateEvent]
+	Consumer         = kafkaconsumer.Consumer[contracts.ProcessedLinkUpdateEvent]
 )
 
 type NotifyLinkUpdateUseCase interface {
@@ -34,17 +34,17 @@ type NotifyLinkUpdateUseCase interface {
 }
 
 type EventDecoder interface {
-	Decode(ctx context.Context, payload []byte) (contracts.LinkUpdateEvent, error)
+	Decode(ctx context.Context, payload []byte) (contracts.ProcessedLinkUpdateEvent, error)
 }
 
-type linkUpdateDecoder struct {
+type processedUpdateDecoder struct {
 	inner EventDecoder
 }
 
-func (d linkUpdateDecoder) Decode(ctx context.Context, payload []byte) (contracts.LinkUpdateEvent, error) {
+func (d processedUpdateDecoder) Decode(ctx context.Context, payload []byte) (contracts.ProcessedLinkUpdateEvent, error) {
 	event, err := d.inner.Decode(ctx, payload)
 	if err != nil {
-		return contracts.LinkUpdateEvent{}, fmt.Errorf("decode link update event: %w", err)
+		return contracts.ProcessedLinkUpdateEvent{}, fmt.Errorf("decode processed link update event: %w", err)
 	}
 
 	event.Normalize()
@@ -52,11 +52,11 @@ func (d linkUpdateDecoder) Decode(ctx context.Context, payload []byte) (contract
 	return event, nil
 }
 
-type linkUpdateValidator struct{}
+type processedUpdateValidator struct{}
 
-func (linkUpdateValidator) Validate(event contracts.LinkUpdateEvent) error {
+func (processedUpdateValidator) Validate(event contracts.ProcessedLinkUpdateEvent) error {
 	if err := event.Validate(); err != nil {
-		return fmt.Errorf("validate link update event: %w", err)
+		return fmt.Errorf("validate processed link update event: %w", err)
 	}
 
 	return nil
@@ -66,8 +66,8 @@ type notifyHandler struct {
 	usecase NotifyLinkUpdateUseCase
 }
 
-func (h notifyHandler) Handle(ctx context.Context, event contracts.LinkUpdateEvent) error {
-	if err := h.usecase.Handle(ctx, contracts.EventToNotifyLinkUpdateCommand(event)); err != nil {
+func (h notifyHandler) Handle(ctx context.Context, event contracts.ProcessedLinkUpdateEvent) error {
+	if err := h.usecase.Handle(ctx, contracts.ProcessedEventToNotifyLinkUpdateCommand(event)); err != nil {
 		return fmt.Errorf("notify link update: %w", err)
 	}
 
@@ -99,9 +99,9 @@ func NewConsumer(
 		return nil, fmt.Errorf("create schema registry client: %w", err)
 	}
 
-	eventCodec, err := contractsavro.NewLinkUpdateSerDe(registryClient)
+	eventCodec, err := contractsavro.NewProcessedUpdateSerDe(registryClient)
 	if err != nil {
-		return nil, fmt.Errorf("create link update avro codec: %w", err)
+		return nil, fmt.Errorf("create processed update avro codec: %w", err)
 	}
 
 	consumer, err := kafkaconsumer.New(
@@ -120,15 +120,15 @@ func NewConsumer(
 				MaxBackoff:     time.Duration(cfg.MaxBackoffMs) * time.Millisecond,
 			},
 		},
-		kafkaconsumer.Deps[contracts.LinkUpdateEvent]{
+		kafkaconsumer.Deps[contracts.ProcessedLinkUpdateEvent]{
 			Logger:    logger,
-			Decoder:   linkUpdateDecoder{inner: eventCodec},
-			Validator: linkUpdateValidator{},
+			Decoder:   processedUpdateDecoder{inner: eventCodec},
+			Validator: processedUpdateValidator{},
 			Handler:   notifyHandler{usecase: usecase},
 		},
 	)
 	if err != nil {
-		return nil, fmt.Errorf("create link update consumer: %w", err)
+		return nil, fmt.Errorf("create processed update consumer: %w", err)
 	}
 
 	return consumer, nil
@@ -152,19 +152,19 @@ func NewConsumerWithDependencies(
 	}
 
 	consumer, err := kafkaconsumer.NewWithDependencies(
-		kafkaconsumer.DependencyOverrides[contracts.LinkUpdateEvent]{
+		kafkaconsumer.DependencyOverrides[contracts.ProcessedLinkUpdateEvent]{
 			Logger:      logger,
 			Reader:      reader,
 			Committer:   committer,
-			Decoder:     linkUpdateDecoder{inner: decoder},
-			Validator:   linkUpdateValidator{},
+			Decoder:     processedUpdateDecoder{inner: decoder},
+			Validator:   processedUpdateValidator{},
 			Handler:     notifyHandler{usecase: usecase},
 			DLQ:         dlqPublisher,
 			RetryPolicy: retryPolicy,
 		},
 	)
 	if err != nil {
-		return nil, fmt.Errorf("create link update consumer: %w", err)
+		return nil, fmt.Errorf("create processed update consumer: %w", err)
 	}
 
 	return consumer, nil

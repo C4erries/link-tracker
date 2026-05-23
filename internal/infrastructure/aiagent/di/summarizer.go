@@ -23,16 +23,14 @@ func newSummarizer(
 	cache ports.SummaryCache,
 	logger *slog.Logger,
 ) (ports.Summarizer, error) {
-	if cfg.Provider == config.ProviderTruncate {
-		return summarizer.TruncateSummarizer{}, nil
-	}
-
 	var (
 		inner     ports.Summarizer
 		keyPrefix string
 	)
 
 	switch cfg.Provider {
+	case config.ProviderTruncate:
+		return summarizer.TruncateSummarizer{}, nil
 	case config.ProviderYandex:
 		httpClient, err := reliability.NewHTTPClient(relCfg, nil)
 		if err != nil {

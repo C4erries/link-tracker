@@ -8,10 +8,13 @@ import (
 )
 
 var (
-	ErrLinkUpdateURLRequired     = errors.New("linkUrl is required")
-	ErrLinkUpdateURLInvalid      = errors.New("linkUrl is invalid")
-	ErrLinkUpdateMessageRequired = errors.New("message is required")
-	ErrLinkUpdateChatIDsRequired = errors.New("tgChatIds is required")
+	ErrLinkUpdateURLRequired        = errors.New("linkUrl is required")
+	ErrLinkUpdateURLInvalid         = errors.New("linkUrl is invalid")
+	ErrLinkUpdateMessageRequired    = errors.New("message is required")
+	ErrLinkUpdateChatIDsRequired    = errors.New("tgChatIds is required")
+	ErrProcessedDescriptionRequired = errors.New("processed event description is required")
+	ErrProcessedChatIDsRequired     = errors.New("processed event tgChatIds is required")
+	ErrProcessedPriorityInvalid     = errors.New("processed event priority must be LOW, NORMAL or HIGH")
 )
 
 type LinkUpdateEvent struct {
@@ -34,6 +37,39 @@ type ProcessedLinkUpdateEvent struct {
 	Description string  `json:"description"`
 	TgChatIDs   []int64 `json:"tgChatIds"`
 	Priority    string  `json:"priority"` // LOW | NORMAL | HIGH
+}
+
+var validProcessedPriorities = map[string]struct{}{
+	"LOW":    {},
+	"NORMAL": {},
+	"HIGH":   {},
+}
+
+func (e *ProcessedLinkUpdateEvent) Normalize() {
+	if e == nil {
+		return
+	}
+
+	e.Description = strings.TrimSpace(e.Description)
+	if e.Priority == "" {
+		e.Priority = "NORMAL"
+	}
+}
+
+func (e *ProcessedLinkUpdateEvent) Validate() error {
+	if strings.TrimSpace(e.Description) == "" {
+		return ErrProcessedDescriptionRequired
+	}
+
+	if len(e.TgChatIDs) == 0 {
+		return ErrProcessedChatIDsRequired
+	}
+
+	if _, ok := validProcessedPriorities[e.Priority]; !ok {
+		return fmt.Errorf("%w: %q", ErrProcessedPriorityInvalid, e.Priority)
+	}
+
+	return nil
 }
 
 func (e *LinkUpdateEvent) Normalize() {

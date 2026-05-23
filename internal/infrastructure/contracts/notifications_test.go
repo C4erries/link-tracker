@@ -9,6 +9,93 @@ import (
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/contracts"
 )
 
+func TestProcessedLinkUpdateEventNormalize(t *testing.T) {
+	t.Parallel()
+
+	t.Run("trims description and defaults priority", func(t *testing.T) {
+		t.Parallel()
+		event := contracts.ProcessedLinkUpdateEvent{
+			Description: "  release notes  ",
+			TgChatIDs:   []int64{1},
+		}
+		event.Normalize()
+		assert.Equal(t, "release notes", event.Description)
+		assert.Equal(t, "NORMAL", event.Priority)
+	})
+
+	t.Run("preserves explicit priority", func(t *testing.T) {
+		t.Parallel()
+		event := contracts.ProcessedLinkUpdateEvent{
+			Description: "update",
+			TgChatIDs:   []int64{1},
+			Priority:    "HIGH",
+		}
+		event.Normalize()
+		assert.Equal(t, "HIGH", event.Priority)
+	})
+}
+
+func TestProcessedLinkUpdateEventValidate(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		event   contracts.ProcessedLinkUpdateEvent
+		wantErr error
+	}{
+		{
+			name: "valid event",
+			event: contracts.ProcessedLinkUpdateEvent{
+				LinkID:      1,
+				Description: "some update",
+				TgChatIDs:   []int64{1},
+				Priority:    "NORMAL",
+			},
+		},
+		{
+			name: "empty description",
+			event: contracts.ProcessedLinkUpdateEvent{
+				Description: "   ",
+				TgChatIDs:   []int64{1},
+				Priority:    "NORMAL",
+			},
+			wantErr: contracts.ErrProcessedDescriptionRequired,
+		},
+		{
+			name: "empty chat ids",
+			event: contracts.ProcessedLinkUpdateEvent{
+				Description: "update",
+				Priority:    "NORMAL",
+			},
+			wantErr: contracts.ErrProcessedChatIDsRequired,
+		},
+		{
+			name: "invalid priority",
+			event: contracts.ProcessedLinkUpdateEvent{
+				Description: "update",
+				TgChatIDs:   []int64{1},
+				Priority:    "URGENT",
+			},
+			wantErr: contracts.ErrProcessedPriorityInvalid,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			err := tt.event.Validate()
+			if tt.wantErr == nil {
+				require.NoError(t, err)
+				return
+			}
+
+			require.Error(t, err)
+			assert.ErrorIs(t, err, tt.wantErr)
+		})
+	}
+}
+
 func TestLinkUpdateEventNormalize(t *testing.T) {
 	t.Parallel()
 

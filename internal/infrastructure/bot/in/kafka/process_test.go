@@ -67,7 +67,8 @@ func TestProcessMessage(t *testing.T) {
 		{
 			name: "invalid event publishes dlq and commits",
 			mutateMessage: func(msg *kafka.Message) {
-				msg.Value = []byte(`{"linkId":42,"linkUrl":"not-a-url","message":"link changed","tgChatIds":[1001]}`)
+				// empty description triggers ErrProcessedDescriptionRequired
+				msg.Value = []byte(`{"linkId":42,"description":"","tgChatIds":[1001],"priority":"NORMAL"}`)
 			},
 			setupMocks: func(
 				msg *kafka.Message,
@@ -193,10 +194,10 @@ func TestProcessMessage(t *testing.T) {
 
 type jsonEventDecoder struct{}
 
-func (jsonEventDecoder) Decode(_ context.Context, payload []byte) (contracts.LinkUpdateEvent, error) {
-	var event contracts.LinkUpdateEvent
+func (jsonEventDecoder) Decode(_ context.Context, payload []byte) (contracts.ProcessedLinkUpdateEvent, error) {
+	var event contracts.ProcessedLinkUpdateEvent
 	if err := json.Unmarshal(payload, &event); err != nil {
-		return contracts.LinkUpdateEvent{}, err
+		return contracts.ProcessedLinkUpdateEvent{}, err
 	}
 
 	return event, nil
@@ -212,15 +213,15 @@ func fastRetryPolicy(maxAttempts int) kafkain.RetryPolicy {
 
 func validProcessKafkaMessage() *kafka.Message {
 	return &kafka.Message{
-		Topic:     "link.updates",
+		Topic:     "link.processed-updates",
 		Partition: 1,
 		Offset:    10,
 		Key:       []byte("42"),
 		Value: []byte(`{
 			"linkId": 42,
-			"linkUrl": "https://example.com/articles/42",
-			"message": "link changed",
-			"tgChatIds": [1001, 1002]
+			"description": "link changed",
+			"tgChatIds": [1001, 1002],
+			"priority": "NORMAL"
 		}`),
 	}
 }

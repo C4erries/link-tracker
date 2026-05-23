@@ -66,3 +66,10 @@ func EventToNotifyLinkUpdateCommand(event LinkUpdateEvent) command.NotifyLinkUpd
 		ChatIDs: ToDomainChatIDs(event.TgChatIDs),
 	}
 }
+
+func ProcessedEventToNotifyLinkUpdateCommand(event ProcessedLinkUpdateEvent) command.NotifyLinkUpdateCommand {
+	return command.NotifyLinkUpdateCommand{
+		Message: event.Description,
+		ChatIDs: ToDomainChatIDs(event.TgChatIDs),
+	}
+}
