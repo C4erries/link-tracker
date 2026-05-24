@@ -105,14 +105,15 @@ func TestProcessedEventToNotifyLinkUpdateCommand(t *testing.T) {
 			LinkID:      10,
 			Description: "new answer posted",
 			TgChatIDs:   []int64{1},
-			Priority:    "NORMAL",
+			Priority:    "MEDIUM",
 			Kind:        "answer",
 			Source:      "stackoverflow_question",
 		})
 
 		assert.Equal(t, botcommand.NotifyLinkUpdateCommand{
-			Message: "Источник: StackOverflow\nТип: Ответ\nКонтент: new answer posted",
-			ChatIDs: []domain.ChatID{1},
+			Message:  "Источник: StackOverflow\nТип: Ответ\nКонтент: new answer posted",
+			Priority: "MEDIUM",
+			ChatIDs:  []domain.ChatID{1},
 		}, got)
 	})
 
@@ -127,8 +128,9 @@ func TestProcessedEventToNotifyLinkUpdateCommand(t *testing.T) {
 		})
 
 		assert.Equal(t, botcommand.NotifyLinkUpdateCommand{
-			Message: "release v1.2.3",
-			ChatIDs: []domain.ChatID{11, 22},
+			Message:  "release v1.2.3",
+			Priority: "HIGH",
+			ChatIDs:  []domain.ChatID{11, 22},
 		}, got)
 	})
 

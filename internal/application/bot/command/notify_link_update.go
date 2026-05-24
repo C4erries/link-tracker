@@ -16,8 +16,9 @@ var (
 )
 
 type NotifyLinkUpdateCommand struct {
-	Message string
-	ChatIDs []domain.ChatID
+	Message  string
+	Priority string // LOW | MEDIUM | HIGH | ""
+	ChatIDs  []domain.ChatID
 }
 
 type NotifyLinkUpdateHandler struct {
@@ -42,11 +43,25 @@ func (h *NotifyLinkUpdateHandler) Handle(ctx context.Context, cmd NotifyLinkUpda
 		return ErrLinkUpdateChatIDsRequired
 	}
 
+	formatted := formatMessage(message, cmd.Priority)
 	for _, chatID := range cmd.ChatIDs {
-		if err := h.sender.SendNotification(ctx, chatID, message); err != nil {
+		if err := h.sender.SendNotification(ctx, chatID, formatted); err != nil {
 			return fmt.Errorf("send notification to chat %d: %w", chatID, err)
 		}
 	}
 
 	return nil
+}
+
+func formatMessage(msg, priority string) string {
+	switch priority {
+	case "HIGH":
+		return "🔴 " + msg
+	case "MEDIUM":
+		return "🟡 " + msg
+	case "LOW":
+		return "🟢 " + msg
+	default:
+		return msg
+	}
 }

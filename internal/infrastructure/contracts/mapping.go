@@ -87,8 +87,9 @@ var kindLabels = map[string]string{
 
 func ProcessedEventToNotifyLinkUpdateCommand(event ProcessedLinkUpdateEvent) command.NotifyLinkUpdateCommand {
 	return command.NotifyLinkUpdateCommand{
-		Message: formatProcessedMessage(event),
-		ChatIDs: ToDomainChatIDs(event.TgChatIDs),
+		Message:  formatProcessedMessage(event),
+		Priority: event.Priority,
+		ChatIDs:  ToDomainChatIDs(event.TgChatIDs),
 	}
 }
 

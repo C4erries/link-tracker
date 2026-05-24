@@ -228,7 +228,8 @@ func validProcessKafkaMessage() *kafka.Message {
 
 func expectedNotifyCommand() command.NotifyLinkUpdateCommand {
 	return command.NotifyLinkUpdateCommand{
-		Message: "link changed",
+		Message:  "link changed",
+		Priority: "MEDIUM",
 		ChatIDs: []domain.ChatID{
 			domain.ChatID(1001),
 			domain.ChatID(1002),
