@@ -89,6 +89,8 @@ func (p *Publisher) Publish(ctx context.Context, update ports.ProcessedUpdate) e
 		Author:      update.Author,
 		CreatedAt:   update.CreatedAt,
 		LinkURL:     update.LinkURL,
+		Kind:        update.Kind,
+		Source:      update.Source,
 	}
 
 	payload, err := p.serde.Encode(ctx, p.topic, event)

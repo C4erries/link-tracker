@@ -18,6 +18,8 @@ type ProcessedUpdate struct {
 	Author      string
 	CreatedAt   string
 	LinkURL     string
+	Kind        string
+	Source      string
 }
 
 type ProcessedUpdatePublisher interface {

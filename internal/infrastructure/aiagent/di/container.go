@@ -31,7 +31,7 @@ func NewAIAgentContainer(baseLogger *slog.Logger) (*AIAgentContainer, error) {
 		return nil, fmt.Errorf("build summary cache: %w", err)
 	}
 
-	summarizer, err := newSummarizer(
+	summarizer, err := newSummarizerRouter(
 		context.Background(),
 		cfg.Summarization,
 		cfg.Reliability,

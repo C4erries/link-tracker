@@ -9,6 +9,8 @@
     {"name": "priority",    "type": {"type": "enum", "name": "Priority", "symbols": ["LOW", "NORMAL", "HIGH"]}, "default": "NORMAL"},
     {"name": "author",      "type": "string", "default": ""},
     {"name": "created_at",  "type": "string", "default": ""},
-    {"name": "link_url",    "type": "string", "default": ""}
+    {"name": "link_url",    "type": "string", "default": ""},
+    {"name": "kind",        "type": "string", "default": ""},
+    {"name": "source",      "type": "string", "default": ""}
   ]
 }

@@ -59,6 +59,8 @@ func LinkUpdateToRawEvent(update ports.LinkUpdate) RawLinkUpdateEvent {
 		Description: update.Preview,
 		Author:      update.Author,
 		CreatedAt:   update.CreatedAt,
+		Kind:        update.Kind,
+		Source:      update.Source,
 		TgChatIDs:   MapChatIDs(update.ChatIDs),
 	}
 }
@@ -70,26 +72,63 @@ func EventToNotifyLinkUpdateCommand(event LinkUpdateEvent) command.NotifyLinkUpd
 	}
 }
 
+var sourceLabels = map[string]string{
+	"github_repo":            "GitHub",
+	"stackoverflow_question": "StackOverflow",
+}
+
+var kindLabels = map[string]string{
+	"issue":        "Issue",
+	"pull_request": "Pull Request",
+	"answer":       "Ответ",
+	"comment":      "Комментарий",
+}
+
 func ProcessedEventToNotifyLinkUpdateCommand(event ProcessedLinkUpdateEvent) command.NotifyLinkUpdateCommand {
-	var msg string
-	if event.Author != "" || event.CreatedAt != "" || event.LinkURL != "" {
-		parts := make([]string, 0, 4)
-		if event.CreatedAt != "" {
-			parts = append(parts, "Дата: "+event.CreatedAt)
-		}
-		if event.Author != "" {
-			parts = append(parts, "Автор: "+event.Author)
-		}
-		parts = append(parts, "Контент: "+event.Description)
-		if event.LinkURL != "" {
-			parts = append(parts, "URL: "+event.LinkURL)
-		}
-		msg = strings.Join(parts, "\n")
-	} else {
-		msg = event.Description
-	}
 	return command.NotifyLinkUpdateCommand{
-		Message: msg,
+		Message: formatProcessedMessage(event),
 		ChatIDs: ToDomainChatIDs(event.TgChatIDs),
 	}
+}
+
+func formatProcessedMessage(event ProcessedLinkUpdateEvent) string {
+	if event.Author == "" && event.CreatedAt == "" && event.LinkURL == "" &&
+		event.Kind == "" && event.Source == "" {
+		return event.Description
+	}
+
+	return buildStructuredMessage(event)
+}
+
+func buildStructuredMessage(event ProcessedLinkUpdateEvent) string {
+	const maxParts = 6
+	parts := make([]string, 0, maxParts)
+
+	if event.Source != "" {
+		parts = append(parts, "Источник: "+labelOrRaw(sourceLabels, event.Source))
+	}
+	if event.Kind != "" {
+		parts = append(parts, "Тип: "+labelOrRaw(kindLabels, event.Kind))
+	}
+	if event.CreatedAt != "" {
+		parts = append(parts, "Дата: "+event.CreatedAt)
+	}
+	if event.Author != "" {
+		parts = append(parts, "Автор: "+event.Author)
+	}
+
+	parts = append(parts, "Контент: "+event.Description)
+
+	if event.LinkURL != "" {
+		parts = append(parts, "URL: "+event.LinkURL)
+	}
+
+	return strings.Join(parts, "\n")
+}
+
+func labelOrRaw(labels map[string]string, value string) string {
+	if mapped, ok := labels[value]; ok {
+		return mapped
+	}
+	return value
 }

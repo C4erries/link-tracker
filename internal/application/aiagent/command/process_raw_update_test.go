@@ -29,22 +29,25 @@ func TestProcessRawUpdate_LongText_SummarizerCalled(t *testing.T) {
 
 	longText := strings.Repeat("a", testSummarizeThreshold+1)
 	const summary = "short summary"
+	const source = "github_repo"
 
-	summarizer := portsmocks.NewSummarizer(t)
+	summarizer := portsmocks.NewSourceSummarizer(t)
 	publisher := portsmocks.NewProcessedUpdatePublisher(t)
 
-	summarizer.EXPECT().Summarize(context.Background(), longText, testSummarizeThreshold).Return(summary, nil)
+	summarizer.EXPECT().Summarize(context.Background(), source, longText, testSummarizeThreshold).Return(summary, nil)
 	publisher.EXPECT().Publish(context.Background(), ports.ProcessedUpdate{
 		LinkID:      1,
 		Description: summary,
 		TgChatIDs:   []int64{42},
 		Priority:    ports.PriorityNormal,
+		Source:      source,
 	}).Return(nil)
 
 	h := command.NewProcessRawUpdateHandler(newPassPipeline(), summarizer, publisher, testSummarizeThreshold, noopLogger())
 	err := h.Handle(context.Background(), command.RawLinkUpdate{
 		LinkID:      1,
 		Description: longText,
+		Source:      source,
 		TgChatIDs:   []int64{42},
 	})
 
@@ -57,8 +60,7 @@ func TestProcessRawUpdate_ShortText_SummarizerNotCalled(t *testing.T) {
 
 	shortText := "short"
 	publisher := portsmocks.NewProcessedUpdatePublisher(t)
-
-	summarizer := portsmocks.NewSummarizer(t)
+	summarizer := portsmocks.NewSourceSummarizer(t)
 
 	publisher.EXPECT().Publish(context.Background(), ports.ProcessedUpdate{
 		LinkID:      2,
@@ -82,7 +84,7 @@ func TestProcessRawUpdate_Filtered_PublisherNotCalled(t *testing.T) {
 	t.Parallel()
 
 	pipeline := filter.NewPipeline(filter.Rules{ExcludedAuthors: []string{"bot"}})
-	summarizer := portsmocks.NewSummarizer(t)
+	summarizer := portsmocks.NewSourceSummarizer(t)
 	publisher := portsmocks.NewProcessedUpdatePublisher(t)
 
 	h := command.NewProcessRawUpdateHandler(pipeline, summarizer, publisher, testSummarizeThreshold, noopLogger())
@@ -102,7 +104,7 @@ func TestProcessRawUpdate_PublishError_Propagates(t *testing.T) {
 
 	wantErr := errors.New("kafka unavailable")
 	publisher := portsmocks.NewProcessedUpdatePublisher(t)
-	summarizer := portsmocks.NewSummarizer(t)
+	summarizer := portsmocks.NewSourceSummarizer(t)
 
 	publisher.EXPECT().Publish(context.Background(), ports.ProcessedUpdate{
 		LinkID:      4,

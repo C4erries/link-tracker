@@ -34,9 +34,9 @@ var aiAgentConfigKeys = []string{
 	"filtering.stop_words",
 	"filtering.excluded_authors",
 	"filtering.min_length",
-	"summarization.provider",
+	"summarization.default.provider",
+	"summarization.default.prompt",
 	"summarization.threshold",
-	"summarization.prompt",
 	"summarization.yandex.base_url",
 	"summarization.yandex.model_uri",
 	"summarization.yandex.token",
@@ -118,9 +118,9 @@ func setKafkaOutDefaults(v *viper.Viper) {
 }
 
 func setSummarizationDefaults(v *viper.Viper) {
-	v.SetDefault("summarization.provider", string(DefaultSummarizerProvider))
+	v.SetDefault("summarization.default.provider", string(DefaultSummarizerProvider))
+	v.SetDefault("summarization.default.prompt", DefaultSummarizationPrompt)
 	v.SetDefault("summarization.threshold", DefaultSummarizationThreshold)
-	v.SetDefault("summarization.prompt", DefaultSummarizationPrompt)
 	v.SetDefault("summarization.yandex.base_url", DefaultYandexBaseURL)
 	v.SetDefault("summarization.yandex.temperature", DefaultYandexTemperature)
 	v.SetDefault("summarization.gemini.base_url", DefaultGeminiBaseURL)

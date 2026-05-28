@@ -23,6 +23,8 @@ type LinkUpdate struct {
 	Author    string
 	Preview   string
 	CreatedAt string
+	Kind      string
+	Source    string
 	ChatIDs   []domain.ChatID
 }
 

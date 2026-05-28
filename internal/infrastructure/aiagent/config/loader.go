@@ -114,11 +114,16 @@ type FilteringConfig struct {
 }
 
 type SummarizationConfig struct {
-	Provider  SummarizerProvider `mapstructure:"provider"`
-	Threshold int                `mapstructure:"threshold"`
-	Prompt    string             `mapstructure:"prompt"`
-	Yandex    YandexConfig       `mapstructure:"yandex"`
-	Gemini    GeminiConfig       `mapstructure:"gemini"`
+	Threshold int                               `mapstructure:"threshold"`
+	Yandex    YandexConfig                      `mapstructure:"yandex"`
+	Gemini    GeminiConfig                      `mapstructure:"gemini"`
+	Default   SourceSummarizerConfig            `mapstructure:"default"`
+	Sources   map[string]SourceSummarizerConfig `mapstructure:"sources"`
+}
+
+type SourceSummarizerConfig struct {
+	Provider SummarizerProvider `mapstructure:"provider"`
+	Prompt   string             `mapstructure:"prompt"`
 }
 
 type YandexConfig struct {
@@ -175,8 +180,11 @@ func (c *Config) normalize() {
 	c.Kafka.Out.SchemaRegistryURL = strings.TrimSpace(c.Kafka.Out.SchemaRegistryURL)
 	c.Kafka.Out.Brokers = normalizeStrings(c.Kafka.Out.Brokers)
 
-	c.Summarization.Provider = SummarizerProvider(strings.ToLower(strings.TrimSpace(string(c.Summarization.Provider))))
-	c.Summarization.Prompt = strings.TrimSpace(c.Summarization.Prompt)
+	normalizeSourceSummarizerConfig(&c.Summarization.Default)
+	for k, entry := range c.Summarization.Sources {
+		normalizeSourceSummarizerConfig(&entry)
+		c.Summarization.Sources[k] = entry
+	}
 	c.Summarization.Yandex.BaseURL = strings.TrimSpace(c.Summarization.Yandex.BaseURL)
 	c.Summarization.Yandex.ModelURI = strings.TrimSpace(c.Summarization.Yandex.ModelURI)
 	c.Summarization.Yandex.Token = strings.TrimSpace(c.Summarization.Yandex.Token)
@@ -201,36 +209,15 @@ func (c *Config) validate() error {
 		return errors.New("summarization.threshold must be greater than zero")
 	}
 
-	switch c.Summarization.Provider {
-	case ProviderTruncate:
-		// no extra fields required
-	case ProviderYandex:
-		if c.Summarization.Yandex.BaseURL == "" {
-			return errors.New("summarization.yandex.base_url is required")
+	allEntries := make([]SourceSummarizerConfig, 0, 1+len(c.Summarization.Sources))
+	allEntries = append(allEntries, c.Summarization.Default)
+	for _, e := range c.Summarization.Sources {
+		allEntries = append(allEntries, e)
+	}
+	for _, entry := range allEntries {
+		if err := validateSourceSummarizerConfig(entry, &c.Summarization); err != nil {
+			return err
 		}
-
-		if c.Summarization.Yandex.ModelURI == "" {
-			return errors.New("summarization.yandex.model_uri is required")
-		}
-
-		if c.Summarization.Yandex.Token == "" {
-			return errors.New("summarization.yandex.token is required (set APP_AI_AGENT_SUMMARIZATION_YANDEX_TOKEN)")
-		}
-	case ProviderGemini:
-		if c.Summarization.Gemini.BaseURL == "" {
-			return errors.New("summarization.gemini.base_url is required")
-		}
-
-		if c.Summarization.Gemini.Model == "" {
-			return errors.New("summarization.gemini.model is required")
-		}
-
-		if c.Summarization.Gemini.Token == "" {
-			return errors.New("summarization.gemini.token is required (set APP_AI_AGENT_SUMMARIZATION_GEMINI_TOKEN)")
-		}
-	default:
-		return fmt.Errorf("summarization.provider must be one of %q, %q, %q; got %q",
-			ProviderTruncate, ProviderYandex, ProviderGemini, c.Summarization.Provider)
 	}
 
 	if c.Cache.Enabled && c.Cache.Valkey.TTLSec <= 0 {
@@ -358,4 +345,40 @@ func normalizeStrings(values []string) []string {
 
 func DefaultReliabilityRetryStatuses() []int {
 	return []int{429, 502, 503, 504}
+}
+
+func normalizeSourceSummarizerConfig(e *SourceSummarizerConfig) {
+	e.Provider = SummarizerProvider(strings.ToLower(strings.TrimSpace(string(e.Provider))))
+	e.Prompt = strings.TrimSpace(e.Prompt)
+}
+
+func validateSourceSummarizerConfig(e SourceSummarizerConfig, cfg *SummarizationConfig) error {
+	switch e.Provider {
+	case ProviderTruncate:
+		// no extra fields required
+	case ProviderYandex:
+		if cfg.Yandex.BaseURL == "" {
+			return errors.New("summarization.yandex.base_url is required")
+		}
+		if cfg.Yandex.ModelURI == "" {
+			return errors.New("summarization.yandex.model_uri is required")
+		}
+		if cfg.Yandex.Token == "" {
+			return errors.New("summarization.yandex.token is required (set APP_AI_AGENT_SUMMARIZATION_YANDEX_TOKEN)")
+		}
+	case ProviderGemini:
+		if cfg.Gemini.BaseURL == "" {
+			return errors.New("summarization.gemini.base_url is required")
+		}
+		if cfg.Gemini.Model == "" {
+			return errors.New("summarization.gemini.model is required")
+		}
+		if cfg.Gemini.Token == "" {
+			return errors.New("summarization.gemini.token is required (set APP_AI_AGENT_SUMMARIZATION_GEMINI_TOKEN)")
+		}
+	default:
+		return fmt.Errorf("summarization provider must be one of %q, %q, %q; got %q",
+			ProviderTruncate, ProviderYandex, ProviderGemini, e.Provider)
+	}
+	return nil
 }

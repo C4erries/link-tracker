@@ -8,6 +8,8 @@
     {"name": "description", "type": "string"},
     {"name": "author",      "type": "string", "default": ""},
     {"name": "created_at",  "type": "string", "default": ""},
+    {"name": "kind",        "type": "string", "default": ""},
+    {"name": "source",      "type": "string", "default": ""},
     {"name": "tgChatIds",   "type": {"type": "array", "items": "long"}}
   ]
 }

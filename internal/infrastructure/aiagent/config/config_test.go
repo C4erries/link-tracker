@@ -48,7 +48,7 @@ func TestLoad(t *testing.T) {
 		t.Setenv(config.ConfigPathEnvKey, filepath.Join(t.TempDir(), "missing.yaml"))
 		t.Setenv("APP_AI_AGENT_KAFKA_IN_BROKERS", "localhost:9092")
 		t.Setenv("APP_AI_AGENT_KAFKA_OUT_BROKERS", "localhost:9092")
-		t.Setenv("APP_AI_AGENT_SUMMARIZATION_PROVIDER", "yandex")
+		t.Setenv("APP_AI_AGENT_SUMMARIZATION_DEFAULT_PROVIDER", "yandex")
 		t.Setenv("APP_AI_AGENT_SUMMARIZATION_YANDEX_MODEL_URI", "gpt://test-folder/yandexgpt-lite")
 		t.Setenv("APP_AI_AGENT_SUMMARIZATION_YANDEX_TOKEN", "")
 
@@ -93,9 +93,11 @@ func TestLoad(t *testing.T) {
 				MinLength: config.DefaultFilteringMinLength,
 			},
 			Summarization: config.SummarizationConfig{
-				Provider:  config.DefaultSummarizerProvider,
 				Threshold: config.DefaultSummarizationThreshold,
-				Prompt:    config.DefaultSummarizationPrompt,
+				Default: config.SourceSummarizerConfig{
+					Provider: config.DefaultSummarizerProvider,
+					Prompt:   config.DefaultSummarizationPrompt,
+				},
 				Yandex: config.YandexConfig{
 					BaseURL:     config.DefaultYandexBaseURL,
 					ModelURI:    "gpt://test-folder/yandexgpt-lite",
@@ -248,7 +250,7 @@ summarization:
 		t.Setenv(config.ConfigPathEnvKey, filepath.Join(t.TempDir(), "missing.yaml"))
 		t.Setenv("APP_AI_AGENT_KAFKA_IN_BROKERS", "localhost:9092")
 		t.Setenv("APP_AI_AGENT_KAFKA_OUT_BROKERS", "localhost:9092")
-		t.Setenv("APP_AI_AGENT_SUMMARIZATION_PROVIDER", "gemini")
+		t.Setenv("APP_AI_AGENT_SUMMARIZATION_DEFAULT_PROVIDER", "gemini")
 
 		_, err := config.Load()
 		require.Error(t, err)
@@ -259,12 +261,12 @@ summarization:
 		t.Setenv(config.ConfigPathEnvKey, filepath.Join(t.TempDir(), "missing.yaml"))
 		t.Setenv("APP_AI_AGENT_KAFKA_IN_BROKERS", "localhost:9092")
 		t.Setenv("APP_AI_AGENT_KAFKA_OUT_BROKERS", "localhost:9092")
-		t.Setenv("APP_AI_AGENT_SUMMARIZATION_PROVIDER", "gemini")
+		t.Setenv("APP_AI_AGENT_SUMMARIZATION_DEFAULT_PROVIDER", "gemini")
 		t.Setenv("APP_AI_AGENT_SUMMARIZATION_GEMINI_TOKEN", "gemini-key")
 
 		got, err := config.Load()
 		require.NoError(t, err)
-		assert.Equal(t, config.ProviderGemini, got.Summarization.Provider)
+		assert.Equal(t, config.ProviderGemini, got.Summarization.Default.Provider)
 		assert.Equal(t, "gemini-key", got.Summarization.Gemini.Token)
 	})
 
@@ -272,11 +274,11 @@ summarization:
 		t.Setenv(config.ConfigPathEnvKey, filepath.Join(t.TempDir(), "missing.yaml"))
 		t.Setenv("APP_AI_AGENT_KAFKA_IN_BROKERS", "localhost:9092")
 		t.Setenv("APP_AI_AGENT_KAFKA_OUT_BROKERS", "localhost:9092")
-		t.Setenv("APP_AI_AGENT_SUMMARIZATION_PROVIDER", "bogus")
+		t.Setenv("APP_AI_AGENT_SUMMARIZATION_DEFAULT_PROVIDER", "bogus")
 
 		_, err := config.Load()
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "summarization.provider must be")
+		assert.Contains(t, err.Error(), "summarization provider must be")
 	})
 
 	t.Run("summarization threshold must be positive", func(t *testing.T) {

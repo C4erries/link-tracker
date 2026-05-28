@@ -30,9 +30,7 @@ filtering:
   min_length: 20
 
 summarization:
-  provider: "truncate"  # "truncate" | "yandex" | "gemini"
   threshold: 200
-  prompt: "Summarize the following update in 2-3 sentences"
   yandex:
     base_url: "https://llm.api.cloud.yandex.net"
     temperature: 0.3
@@ -43,6 +41,16 @@ summarization:
     model: "gemini-2.5-flash-lite"
     temperature: 0.3
     # token: set via APP_AI_AGENT_SUMMARIZATION_GEMINI_TOKEN only
+  default:
+    provider: "truncate"
+    prompt: "Summarize the following update in 2-3 sentences"
+  sources:
+    github_repo:
+      provider: "gemini"
+      prompt: "You are a software engineer reviewing a GitHub update. Summarize the key change in 2-3 sentences, focusing on what was changed and why. Be concise and technical."
+    stackoverflow_question:
+      provider: "gemini"
+      prompt: "You are a developer reviewing a StackOverflow update. Summarize the answer or comment in 2-3 sentences, capturing the core solution or insight."
 
 cache:
   enabled: true

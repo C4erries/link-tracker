@@ -300,6 +300,8 @@ func (h *CheckLinkUpdatesHandler) sendLinkUpdates(
 			Author:    changes[i].Author,
 			Preview:   changes[i].Preview,
 			CreatedAt: formatLinkUpdateTime(changes[i].CreatedAt),
+			Kind:      string(changes[i].Kind),
+			Source:    string(link.Source),
 			ChatIDs:   chatIDs,
 		}); err != nil {
 			return sentUpdates, fmt.Errorf("send link update: %w", err)

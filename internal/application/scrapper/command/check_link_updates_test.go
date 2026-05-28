@@ -101,7 +101,7 @@ func TestCheckLinkUpdatesHandler_Handle(t *testing.T) {
 					return false
 				}
 
-				if update.LinkURL != linkWithUpdate.URL {
+				if update.LinkURL != change.URL {
 					return false
 				}
 
@@ -529,7 +529,7 @@ func TestCheckLinkUpdatesHandler_Handle(t *testing.T) {
 		updateSender.EXPECT().
 			SendLinkUpdate(mock.Anything, mock.MatchedBy(func(update ports.LinkUpdate) bool {
 				return update.ID == successfulLink.ID &&
-					update.LinkURL == successfulLink.URL &&
+					update.LinkURL == successfulChange.URL &&
 					update.Message == "New comment\n"+
 						"Title: Question title\n"+
 						"Author: bob\n"+

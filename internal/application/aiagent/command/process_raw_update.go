@@ -16,12 +16,14 @@ type RawLinkUpdate struct {
 	Description string
 	Author      string
 	CreatedAt   string
+	Kind        string
+	Source      string
 	TgChatIDs   []int64
 }
 
 type ProcessRawUpdateHandler struct {
 	filter     *filter.Pipeline
-	summarizer ports.Summarizer
+	summarizer ports.SourceSummarizer
 	publisher  ports.ProcessedUpdatePublisher
 	threshold  int
 	logger     *slog.Logger
@@ -29,7 +31,7 @@ type ProcessRawUpdateHandler struct {
 
 func NewProcessRawUpdateHandler(
 	f *filter.Pipeline,
-	s ports.Summarizer,
+	s ports.SourceSummarizer,
 	p ports.ProcessedUpdatePublisher,
 	threshold int,
 	logger *slog.Logger,
@@ -61,7 +63,7 @@ func (h *ProcessRawUpdateHandler) Handle(ctx context.Context, update RawLinkUpda
 			slog.Int("threshold", h.threshold),
 		)
 
-		summary, err := h.summarizer.Summarize(ctx, description, h.threshold)
+		summary, err := h.summarizer.Summarize(ctx, update.Source, description, h.threshold)
 		if err != nil {
 			return fmt.Errorf("summarize: %w", err)
 		}
@@ -81,6 +83,8 @@ func (h *ProcessRawUpdateHandler) Handle(ctx context.Context, update RawLinkUpda
 		Author:      update.Author,
 		CreatedAt:   update.CreatedAt,
 		LinkURL:     update.URL,
+		Kind:        update.Kind,
+		Source:      update.Source,
 	}); err != nil {
 		return fmt.Errorf("publish: %w", err)
 	}

@@ -88,6 +88,8 @@ func (s *ProcessedUpdateSerDe) Encode(ctx context.Context, topic string, event c
 		"author":      event.Author,
 		"created_at":  event.CreatedAt,
 		"link_url":    event.LinkURL,
+		"kind":        event.Kind,
+		"source":      event.Source,
 	}
 
 	avroPayload, err := s.writerCodec.BinaryFromNative(nil, native)
@@ -155,5 +157,7 @@ func processedLinkUpdateEventFromNative(native any) (contracts.ProcessedLinkUpda
 		Author:      optionalString(record, "author"),
 		CreatedAt:   optionalString(record, "created_at"),
 		LinkURL:     optionalString(record, "link_url"),
+		Kind:        optionalString(record, "kind"),
+		Source:      optionalString(record, "source"),
 	}, nil
 }

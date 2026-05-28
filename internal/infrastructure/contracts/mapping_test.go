@@ -87,11 +87,31 @@ func TestProcessedEventToNotifyLinkUpdateCommand(t *testing.T) {
 			Author:      "octocat",
 			CreatedAt:   "2026-05-28T10:00:00Z",
 			LinkURL:     "https://github.com/user/repo/issues/1",
+			Kind:        "issue",
+			Source:      "github_repo",
 		})
 
 		assert.Equal(t, botcommand.NotifyLinkUpdateCommand{
-			Message: "Дата: 2026-05-28T10:00:00Z\nАвтор: octocat\nКонтент: release v1.2.3\nURL: https://github.com/user/repo/issues/1",
+			Message: "Источник: GitHub\nТип: Issue\nДата: 2026-05-28T10:00:00Z\nАвтор: octocat\nКонтент: release v1.2.3\nURL: https://github.com/user/repo/issues/1",
 			ChatIDs: []domain.ChatID{11, 22},
+		}, got)
+	})
+
+	t.Run("with kind/source only (no author/date/url)", func(t *testing.T) {
+		t.Parallel()
+
+		got := contracts.ProcessedEventToNotifyLinkUpdateCommand(contracts.ProcessedLinkUpdateEvent{
+			LinkID:      10,
+			Description: "new answer posted",
+			TgChatIDs:   []int64{1},
+			Priority:    "NORMAL",
+			Kind:        "answer",
+			Source:      "stackoverflow_question",
+		})
+
+		assert.Equal(t, botcommand.NotifyLinkUpdateCommand{
+			Message: "Источник: StackOverflow\nТип: Ответ\nКонтент: new answer posted",
+			ChatIDs: []domain.ChatID{1},
 		}, got)
 	})
 

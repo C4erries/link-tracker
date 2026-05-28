@@ -14,11 +14,10 @@ import (
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/reliability"
 )
 
-// newSummarizer builds the chain: <provider client> -> CachedSummarizer -Ю PassthroughFallbackSummarizer.
-// The concrete provider (Yandex or Gemini) is selected via cfg.Provider
-func newSummarizer(
+func newSourceSummarizer(
 	ctx context.Context,
-	cfg config.SummarizationConfig,
+	entry config.SourceSummarizerConfig,
+	shared config.SummarizationConfig,
 	relCfg reliability.Config,
 	cache ports.SummaryCache,
 	logger *slog.Logger,
@@ -28,7 +27,7 @@ func newSummarizer(
 		keyPrefix string
 	)
 
-	switch cfg.Provider {
+	switch entry.Provider {
 	case config.ProviderTruncate:
 		return summarizer.TruncateSummarizer{}, nil
 	case config.ProviderYandex:
@@ -39,30 +38,30 @@ func newSummarizer(
 
 		inner = summarizeryandex.New(
 			httpClient,
-			cfg.Yandex.BaseURL,
-			cfg.Yandex.ModelURI,
-			cfg.Prompt,
-			cfg.Yandex.Token,
-			cfg.Yandex.Temperature,
+			shared.Yandex.BaseURL,
+			shared.Yandex.ModelURI,
+			entry.Prompt,
+			shared.Yandex.Token,
+			shared.Yandex.Temperature,
 		)
-		keyPrefix = cfg.Yandex.ModelURI + "|" + cfg.Prompt
+		keyPrefix = shared.Yandex.ModelURI + "|" + entry.Prompt
 	case config.ProviderGemini:
 		gemini, err := summarizergem.New(
 			ctx,
-			cfg.Gemini.BaseURL,
-			cfg.Gemini.Model,
-			cfg.Prompt,
-			cfg.Gemini.Token,
-			cfg.Gemini.Temperature,
+			shared.Gemini.BaseURL,
+			shared.Gemini.Model,
+			entry.Prompt,
+			shared.Gemini.Token,
+			shared.Gemini.Temperature,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("create gemini summarizer client: %w", err)
 		}
 
 		inner = gemini
-		keyPrefix = "gemini:" + cfg.Gemini.Model + "|" + cfg.Prompt
+		keyPrefix = "gemini:" + shared.Gemini.Model + "|" + entry.Prompt
 	default:
-		return nil, fmt.Errorf("unsupported summarization provider: %q", cfg.Provider)
+		return nil, fmt.Errorf("unsupported summarization provider: %q", entry.Provider)
 	}
 
 	cached := appsummarizer.NewCachedSummarizer(inner, cache, keyPrefix)
@@ -74,4 +73,29 @@ func newSummarizer(
 	)
 
 	return fallback, nil
+}
+
+func newSummarizerRouter(
+	ctx context.Context,
+	cfg config.SummarizationConfig,
+	relCfg reliability.Config,
+	cache ports.SummaryCache,
+	logger *slog.Logger,
+) (*appsummarizer.Router, error) {
+	fallback, err := newSourceSummarizer(ctx, cfg.Default, cfg, relCfg, cache, logger)
+	if err != nil {
+		return nil, fmt.Errorf("build default summarizer: %w", err)
+	}
+
+	bySource := make(map[string]ports.Summarizer, len(cfg.Sources))
+	for source, entry := range cfg.Sources {
+		var s ports.Summarizer
+		s, err = newSourceSummarizer(ctx, entry, cfg, relCfg, cache, logger)
+		if err != nil {
+			return nil, fmt.Errorf("build summarizer for source %q: %w", source, err)
+		}
+		bySource[source] = s
+	}
+
+	return appsummarizer.NewRouter(bySource, fallback), nil
 }

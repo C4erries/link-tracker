@@ -23,6 +23,7 @@ import (
 	avroschema "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/api/avro"
 	appcommand "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/aiagent/command"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/aiagent/ports"
+	appsummarizer "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/aiagent/summarizer"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain/aiagent/filter"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain/aiagent/summarizer"
 	aiagentconfig "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/aiagent/config"
@@ -349,12 +350,12 @@ func newAIAgentSchemaRegistry(rawTopic, processedTopic string) *httptest.Server 
 
 type noopAISummarizer struct{}
 
-func (noopAISummarizer) Summarize(_ context.Context, text string, _ int) (string, error) {
+func (noopAISummarizer) Summarize(_ context.Context, _ string, text string, _ int) (string, error) {
 	return text, nil
 }
 
 // Compile-time check
-var _ ports.Summarizer = noopAISummarizer{}
+var _ ports.SourceSummarizer = noopAISummarizer{}
 
 // TC-1.3: filtering (min_length, stop_words, excluded_authors) + truncate summarization
 func TestAIAgentFilteringAndSummarizationE2E(t *testing.T) {
@@ -399,7 +400,7 @@ func TestAIAgentFilteringAndSummarizationE2E(t *testing.T) {
 			ExcludedAuthors: []string{"bot-user", "dependabot[bot]"},
 			StopWords:       []string{"spam", "ads", "promo"},
 		}),
-		summarizer.TruncateSummarizer{},
+		appsummarizer.NewRouter(nil, summarizer.TruncateSummarizer{}),
 		publisher,
 		30,
 		slog.New(slog.NewTextHandler(io.Discard, nil)),
