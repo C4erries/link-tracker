@@ -68,7 +68,7 @@ func TestProcessMessage(t *testing.T) {
 			name: "invalid event publishes dlq and commits",
 			mutateMessage: func(msg *kafka.Message) {
 				// empty description triggers ErrProcessedDescriptionRequired
-				msg.Value = []byte(`{"linkId":42,"description":"","tgChatIds":[1001],"priority":"NORMAL"}`)
+				msg.Value = []byte(`{"linkId":42,"description":"","tgChatIds":[1001],"priority":"MEDIUM"}`)
 			},
 			setupMocks: func(
 				msg *kafka.Message,
@@ -221,7 +221,7 @@ func validProcessKafkaMessage() *kafka.Message {
 			"linkId": 42,
 			"description": "link changed",
 			"tgChatIds": [1001, 1002],
-			"priority": "NORMAL"
+			"priority": "MEDIUM"
 		}`),
 	}
 }
