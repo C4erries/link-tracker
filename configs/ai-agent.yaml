@@ -47,7 +47,7 @@ summarization:
   sources:
     github_repo:
       provider: "gemini"
-      prompt: "You are a software engineer reviewing a GitHub update. Summarize the key change in 2-3 sentences, focusing on what was changed and why. Be concise and technical."
+      prompt: "You are a software engineer reviewing a GitHub update (PR or Issue). Summarize the key change in 2-3 sentences, focusing on what was changed and why. Be concise and technical."
     stackoverflow_question:
       provider: "gemini"
       prompt: "You are a developer reviewing a StackOverflow update. Summarize the answer or comment in 2-3 sentences, capturing the core solution or insight."
