@@ -14,6 +14,31 @@ import (
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/reliability"
 )
 
+func newSummarizerRouter(
+	ctx context.Context,
+	cfg config.SummarizationConfig,
+	relCfg reliability.Config,
+	cache ports.SummaryCache,
+	logger *slog.Logger,
+) (*appsummarizer.Router, error) {
+	fallback, err := newSourceSummarizer(ctx, cfg.Default, cfg, relCfg, cache, logger)
+	if err != nil {
+		return nil, fmt.Errorf("build default summarizer: %w", err)
+	}
+
+	bySource := make(map[string]ports.Summarizer, len(cfg.Sources))
+	for source, entry := range cfg.Sources {
+		var s ports.Summarizer
+		s, err = newSourceSummarizer(ctx, entry, cfg, relCfg, cache, logger)
+		if err != nil {
+			return nil, fmt.Errorf("build summarizer for source %q: %w", source, err)
+		}
+		bySource[source] = s
+	}
+
+	return appsummarizer.NewRouter(bySource, fallback), nil
+}
+
 func newSourceSummarizer(
 	ctx context.Context,
 	entry config.SourceSummarizerConfig,
@@ -73,29 +98,4 @@ func newSourceSummarizer(
 	)
 
 	return fallback, nil
-}
-
-func newSummarizerRouter(
-	ctx context.Context,
-	cfg config.SummarizationConfig,
-	relCfg reliability.Config,
-	cache ports.SummaryCache,
-	logger *slog.Logger,
-) (*appsummarizer.Router, error) {
-	fallback, err := newSourceSummarizer(ctx, cfg.Default, cfg, relCfg, cache, logger)
-	if err != nil {
-		return nil, fmt.Errorf("build default summarizer: %w", err)
-	}
-
-	bySource := make(map[string]ports.Summarizer, len(cfg.Sources))
-	for source, entry := range cfg.Sources {
-		var s ports.Summarizer
-		s, err = newSourceSummarizer(ctx, entry, cfg, relCfg, cache, logger)
-		if err != nil {
-			return nil, fmt.Errorf("build summarizer for source %q: %w", source, err)
-		}
-		bySource[source] = s
-	}
-
-	return appsummarizer.NewRouter(bySource, fallback), nil
 }

@@ -62,8 +62,8 @@ func TestProcessRawUpdate_LongText_SummarizerCalled(t *testing.T) {
 	const summary = "short summary"
 	const source = "github_repo"
 
-	summarizer := portsmocks.NewSummarizer(t)
-	summarizer.EXPECT().Summarize(context.Background(), longText, testSummarizeThreshold).Return(summary, nil)
+	summarizer := portsmocks.NewSourceSummarizer(t)
+	summarizer.EXPECT().Summarize(context.Background(), source, longText, testSummarizeThreshold).Return(summary, nil)
 
 	sub := &captureSubmitter{}
 	h := command.NewProcessRawUpdateHandler(newPassPipeline(), summarizer, defaultPrioritizer(), sub, testSummarizeThreshold, noopLogger())
@@ -80,6 +80,7 @@ func TestProcessRawUpdate_LongText_SummarizerCalled(t *testing.T) {
 		Description: summary,
 		TgChatIDs:   []int64{42},
 		Priority:    prioritizer.PriorityMedium,
+		Source:      source,
 	}}, sub.all())
 }
 
@@ -88,7 +89,7 @@ func TestProcessRawUpdate_ShortText_SummarizerNotCalled(t *testing.T) {
 	t.Parallel()
 
 	shortText := "short"
-	summarizer := portsmocks.NewSummarizer(t)
+	summarizer := portsmocks.NewSourceSummarizer(t)
 
 	sub := &captureSubmitter{}
 	h := command.NewProcessRawUpdateHandler(newPassPipeline(), summarizer, defaultPrioritizer(), sub, testSummarizeThreshold, noopLogger())
@@ -112,7 +113,7 @@ func TestProcessRawUpdate_Filtered_SubmitNotCalled(t *testing.T) {
 	t.Parallel()
 
 	pipeline := filter.NewPipeline(filter.Rules{ExcludedAuthors: []string{"bot"}})
-	summarizer := portsmocks.NewSummarizer(t)
+	summarizer := portsmocks.NewSourceSummarizer(t)
 	sub := &captureSubmitter{}
 
 	h := command.NewProcessRawUpdateHandler(pipeline, summarizer, defaultPrioritizer(), sub, testSummarizeThreshold, noopLogger())
@@ -132,7 +133,7 @@ func TestProcessRawUpdate_HighKeyword_PriorityHigh(t *testing.T) {
 	t.Parallel()
 
 	p := prioritizer.New(prioritizer.Rules{HighKeywords: []string{"critical"}})
-	summarizer := portsmocks.NewSummarizer(t)
+	summarizer := portsmocks.NewSourceSummarizer(t)
 	sub := &captureSubmitter{}
 
 	h := command.NewProcessRawUpdateHandler(newPassPipeline(), summarizer, p, sub, testSummarizeThreshold, noopLogger())

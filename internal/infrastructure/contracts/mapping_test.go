@@ -93,8 +93,9 @@ func TestProcessedEventToNotifyLinkUpdateCommand(t *testing.T) {
 		})
 
 		assert.Equal(t, botcommand.NotifyLinkUpdateCommand{
-			Message: "Источник: GitHub\nТип: Issue\nЗаголовок: Fix critical bug\nДата: 2026-05-28T10:00:00Z\nАвтор: octocat\nКонтент: release v1.2.3\nURL: https://github.com/user/repo/issues/1",
-			ChatIDs: []domain.ChatID{11, 22},
+			Message:  "Источник: GitHub\nТип: Issue\nЗаголовок: Fix critical bug\nДата: 2026-05-28T10:00:00Z\nАвтор: octocat\nКонтент: release v1.2.3\nURL: https://github.com/user/repo/issues/1",
+			Priority: "HIGH",
+			ChatIDs:  []domain.ChatID{11, 22},
 		}, got)
 	})
 
@@ -146,8 +147,9 @@ func TestProcessedEventToNotifyLinkUpdateCommand(t *testing.T) {
 		})
 
 		assert.Equal(t, botcommand.NotifyLinkUpdateCommand{
-			Message: "Заголовок: My Issue Title\nКонтент: some body",
-			ChatIDs: []domain.ChatID{1},
+			Message:  "Заголовок: My Issue Title\nКонтент: some body",
+			Priority: "MEDIUM",
+			ChatIDs:  []domain.ChatID{1},
 		}, got)
 	})
 }

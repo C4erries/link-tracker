@@ -290,6 +290,68 @@ func TestAggregator_StaleTimerDoesNotFlushNewBucket(t *testing.T) {
 	assert.Equal(t, "third", got[1].Description)
 }
 
+func TestAggregator_PreservesMetadataFields(t *testing.T) {
+	t.Parallel()
+
+	pub := &recordingPublisher{}
+	clk := &fakeClock{}
+	agg := grouping.NewWithTimer(grouping.Config{Window: time.Minute}, pub, noopLogger(), clk.NewTimer)
+
+	ctx := context.Background()
+	agg.Submit(ctx, ports.ProcessedUpdate{
+		LinkID:      42,
+		Description: "summary text",
+		TgChatIDs:   []int64{1001},
+		Priority:    prioritizer.PriorityMedium,
+		Author:      "octocat",
+		CreatedAt:   "2025-05-28",
+		Kind:        "pull_request",
+		Source:      "github_repo",
+	})
+
+	clk.waitForTimers(t, 1)
+	clk.fireAll()
+
+	got := waitForCount(t, pub, 1)
+	require.Len(t, got, 1)
+	assert.Equal(t, "octocat", got[0].Author)
+	assert.Equal(t, "2025-05-28", got[0].CreatedAt)
+	assert.Equal(t, "pull_request", got[0].Kind)
+	assert.Equal(t, "github_repo", got[0].Source)
+}
+
+func TestAggregator_PreservesMetadataOnMultiChatBroadcast(t *testing.T) {
+	t.Parallel()
+
+	pub := &recordingPublisher{}
+	clk := &fakeClock{}
+	agg := grouping.NewWithTimer(grouping.Config{Window: time.Minute}, pub, noopLogger(), clk.NewTimer)
+
+	ctx := context.Background()
+	agg.Submit(ctx, ports.ProcessedUpdate{
+		LinkID:      99,
+		Description: "broadcast content",
+		TgChatIDs:   []int64{111, 222},
+		Priority:    prioritizer.PriorityHigh,
+		Author:      "alice",
+		CreatedAt:   "2025-01-01",
+		Kind:        "issue",
+		Source:      "github_repo",
+	})
+
+	clk.waitForTimers(t, 2)
+	clk.fireAll()
+
+	got := waitForCount(t, pub, 2)
+	require.Len(t, got, 2)
+	for _, g := range got {
+		assert.Equal(t, "alice", g.Author)
+		assert.Equal(t, "2025-01-01", g.CreatedAt)
+		assert.Equal(t, "issue", g.Kind)
+		assert.Equal(t, "github_repo", g.Source)
+	}
+}
+
 // --- helpers ------------------------------------------------------------------
 
 func makeUpdate(linkID int64, desc string, chatID int64, prio prioritizer.Priority) ports.ProcessedUpdate {

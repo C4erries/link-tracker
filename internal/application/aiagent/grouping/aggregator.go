@@ -107,6 +107,10 @@ func (a *Aggregator) Submit(ctx context.Context, upd ports.ProcessedUpdate) {
 				Description: upd.Description,
 				TgChatIDs:   []int64{chatID},
 				Priority:    upd.Priority,
+				Author:      upd.Author,
+				CreatedAt:   upd.CreatedAt,
+				Kind:        upd.Kind,
+				Source:      upd.Source,
 			},
 		}
 		select {

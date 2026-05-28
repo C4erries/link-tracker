@@ -33,7 +33,7 @@ type Submitter interface {
 
 type ProcessRawUpdateHandler struct {
 	filter     *filter.Pipeline
-	summarizer ports.Summarizer
+	summarizer ports.SourceSummarizer
 	classifier Classifier
 	submitter  Submitter
 	threshold  int
@@ -42,7 +42,7 @@ type ProcessRawUpdateHandler struct {
 
 func NewProcessRawUpdateHandler(
 	f *filter.Pipeline,
-	s ports.Summarizer,
+	s ports.SourceSummarizer,
 	c Classifier,
 	submitter Submitter,
 	threshold int,
@@ -79,7 +79,7 @@ func (h *ProcessRawUpdateHandler) Handle(ctx context.Context, update RawLinkUpda
 			slog.Int("threshold", h.threshold),
 		)
 
-		summary, err := h.summarizer.Summarize(ctx, description, h.threshold)
+		summary, err := h.summarizer.Summarize(ctx, update.Source, description, h.threshold)
 		if err != nil {
 			return fmt.Errorf("summarize: %w", err)
 		}
@@ -97,6 +97,10 @@ func (h *ProcessRawUpdateHandler) Handle(ctx context.Context, update RawLinkUpda
 		Title:       update.Title,
 		TgChatIDs:   update.TgChatIDs,
 		Priority:    priority,
+		Author:      update.Author,
+		CreatedAt:   update.CreatedAt,
+		Kind:        update.Kind,
+		Source:      update.Source,
 	})
 
 	return nil

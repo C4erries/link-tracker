@@ -416,7 +416,7 @@ func TestAIAgentFilteringAndSummarizationE2E(t *testing.T) {
 			ExcludedAuthors: []string{"bot-user", "dependabot[bot]"},
 			StopWords:       []string{"spam", "ads", "promo"},
 		}),
-		summarizer.TruncateSummarizer{},
+		appsummarizer.NewRouter(nil, summarizer.TruncateSummarizer{}),
 		prioritizer.New(prioritizer.Rules{}),
 		aggregator,
 		30,
