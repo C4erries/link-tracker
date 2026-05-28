@@ -1,6 +1,8 @@
 package contracts
 
 import (
+	"strings"
+
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/bot/command"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/ports"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
@@ -54,8 +56,9 @@ func LinkUpdateToRawEvent(update ports.LinkUpdate) RawLinkUpdateEvent {
 	return RawLinkUpdateEvent{
 		LinkID:      MapLinkID(update.ID),
 		LinkURL:     update.LinkURL,
-		Description: update.Message,
+		Description: update.Preview,
 		Author:      update.Author,
+		CreatedAt:   update.CreatedAt,
 		TgChatIDs:   MapChatIDs(update.ChatIDs),
 	}
 }
@@ -68,8 +71,25 @@ func EventToNotifyLinkUpdateCommand(event LinkUpdateEvent) command.NotifyLinkUpd
 }
 
 func ProcessedEventToNotifyLinkUpdateCommand(event ProcessedLinkUpdateEvent) command.NotifyLinkUpdateCommand {
+	var msg string
+	if event.Author != "" || event.CreatedAt != "" || event.LinkURL != "" {
+		parts := make([]string, 0, 4)
+		if event.CreatedAt != "" {
+			parts = append(parts, "Дата: "+event.CreatedAt)
+		}
+		if event.Author != "" {
+			parts = append(parts, "Автор: "+event.Author)
+		}
+		parts = append(parts, "Контент: "+event.Description)
+		if event.LinkURL != "" {
+			parts = append(parts, "URL: "+event.LinkURL)
+		}
+		msg = strings.Join(parts, "\n")
+	} else {
+		msg = event.Description
+	}
 	return command.NotifyLinkUpdateCommand{
-		Message: event.Description,
+		Message: msg,
 		ChatIDs: ToDomainChatIDs(event.TgChatIDs),
 	}
 }

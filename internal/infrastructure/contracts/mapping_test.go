@@ -76,15 +76,38 @@ func TestEventToNotifyLinkUpdateCommand(t *testing.T) {
 func TestProcessedEventToNotifyLinkUpdateCommand(t *testing.T) {
 	t.Parallel()
 
-	got := contracts.ProcessedEventToNotifyLinkUpdateCommand(contracts.ProcessedLinkUpdateEvent{
-		LinkID:      10,
-		Description: "release v1.2.3",
-		TgChatIDs:   []int64{11, 22},
-		Priority:    "HIGH",
+	t.Run("with metadata formats structured message", func(t *testing.T) {
+		t.Parallel()
+
+		got := contracts.ProcessedEventToNotifyLinkUpdateCommand(contracts.ProcessedLinkUpdateEvent{
+			LinkID:      10,
+			Description: "release v1.2.3",
+			TgChatIDs:   []int64{11, 22},
+			Priority:    "HIGH",
+			Author:      "octocat",
+			CreatedAt:   "2026-05-28T10:00:00Z",
+			LinkURL:     "https://github.com/user/repo/issues/1",
+		})
+
+		assert.Equal(t, botcommand.NotifyLinkUpdateCommand{
+			Message: "Дата: 2026-05-28T10:00:00Z\nАвтор: octocat\nКонтент: release v1.2.3\nURL: https://github.com/user/repo/issues/1",
+			ChatIDs: []domain.ChatID{11, 22},
+		}, got)
 	})
 
-	assert.Equal(t, botcommand.NotifyLinkUpdateCommand{
-		Message: "release v1.2.3",
-		ChatIDs: []domain.ChatID{11, 22},
-	}, got)
+	t.Run("without metadata falls back to plain description", func(t *testing.T) {
+		t.Parallel()
+
+		got := contracts.ProcessedEventToNotifyLinkUpdateCommand(contracts.ProcessedLinkUpdateEvent{
+			LinkID:      10,
+			Description: "release v1.2.3",
+			TgChatIDs:   []int64{11, 22},
+			Priority:    "HIGH",
+		})
+
+		assert.Equal(t, botcommand.NotifyLinkUpdateCommand{
+			Message: "release v1.2.3",
+			ChatIDs: []domain.ChatID{11, 22},
+		}, got)
+	})
 }

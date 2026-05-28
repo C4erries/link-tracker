@@ -23,6 +23,22 @@ func TestProcessedLinkUpdateEventNormalize(t *testing.T) {
 		assert.Equal(t, "NORMAL", event.Priority)
 	})
 
+	t.Run("trims author, created_at, link_url", func(t *testing.T) {
+		t.Parallel()
+		event := contracts.ProcessedLinkUpdateEvent{
+			Description: "update",
+			TgChatIDs:   []int64{1},
+			Priority:    "NORMAL",
+			Author:      "  octocat  ",
+			CreatedAt:   "  2026-05-28T10:00:00Z  ",
+			LinkURL:     "  https://github.com/user/repo  ",
+		}
+		event.Normalize()
+		assert.Equal(t, "octocat", event.Author)
+		assert.Equal(t, "2026-05-28T10:00:00Z", event.CreatedAt)
+		assert.Equal(t, "https://github.com/user/repo", event.LinkURL)
+	})
+
 	t.Run("preserves explicit priority", func(t *testing.T) {
 		t.Parallel()
 		event := contracts.ProcessedLinkUpdateEvent{

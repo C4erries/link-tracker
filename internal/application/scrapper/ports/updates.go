@@ -17,11 +17,13 @@ var (
 )
 
 type LinkUpdate struct {
-	ID      domain.LinkID
-	LinkURL string
-	Message string
-	Author  string
-	ChatIDs []domain.ChatID
+	ID        domain.LinkID
+	LinkURL   string
+	Message   string
+	Author    string
+	Preview   string
+	CreatedAt string
+	ChatIDs   []domain.ChatID
 }
 
 type LinkMetadataFetcher interface {

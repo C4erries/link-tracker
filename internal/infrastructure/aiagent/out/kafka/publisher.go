@@ -86,6 +86,9 @@ func (p *Publisher) Publish(ctx context.Context, update ports.ProcessedUpdate) e
 		Description: update.Description,
 		TgChatIDs:   update.TgChatIDs,
 		Priority:    string(update.Priority),
+		Author:      update.Author,
+		CreatedAt:   update.CreatedAt,
+		LinkURL:     update.LinkURL,
 	}
 
 	payload, err := p.serde.Encode(ctx, p.topic, event)

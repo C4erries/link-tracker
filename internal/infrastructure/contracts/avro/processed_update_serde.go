@@ -85,6 +85,9 @@ func (s *ProcessedUpdateSerDe) Encode(ctx context.Context, topic string, event c
 		"description": event.Description,
 		"tgChatIds":   event.TgChatIDs,
 		"priority":    priority,
+		"author":      event.Author,
+		"created_at":  event.CreatedAt,
+		"link_url":    event.LinkURL,
 	}
 
 	avroPayload, err := s.writerCodec.BinaryFromNative(nil, native)
@@ -149,5 +152,8 @@ func processedLinkUpdateEventFromNative(native any) (contracts.ProcessedLinkUpda
 		Description: description,
 		TgChatIDs:   chatIDs,
 		Priority:    priority,
+		Author:      optionalString(record, "author"),
+		CreatedAt:   optionalString(record, "created_at"),
+		LinkURL:     optionalString(record, "link_url"),
 	}, nil
 }

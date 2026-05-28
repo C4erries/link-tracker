@@ -56,6 +56,7 @@ func (h rawUpdateHandler) Handle(ctx context.Context, event contracts.RawLinkUpd
 		URL:         event.LinkURL,
 		Description: event.Description,
 		Author:      event.Author,
+		CreatedAt:   event.CreatedAt,
 		TgChatIDs:   event.TgChatIDs,
 	}); err != nil {
 		return fmt.Errorf("process raw update: %w", err)

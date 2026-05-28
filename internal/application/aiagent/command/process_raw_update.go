@@ -15,6 +15,7 @@ type RawLinkUpdate struct {
 	URL         string
 	Description string
 	Author      string
+	CreatedAt   string
 	TgChatIDs   []int64
 }
 
@@ -77,6 +78,9 @@ func (h *ProcessRawUpdateHandler) Handle(ctx context.Context, update RawLinkUpda
 		Description: description,
 		TgChatIDs:   update.TgChatIDs,
 		Priority:    ports.PriorityNormal,
+		Author:      update.Author,
+		CreatedAt:   update.CreatedAt,
+		LinkURL:     update.URL,
 	}); err != nil {
 		return fmt.Errorf("publish: %w", err)
 	}

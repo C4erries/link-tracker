@@ -173,6 +173,15 @@ func linkUpdateEventFromNative(native any) (contracts.LinkUpdateEvent, error) {
 	}, nil
 }
 
+func optionalString(record map[string]any, field string) string {
+	v, ok := record[field]
+	if !ok {
+		return ""
+	}
+	s, _ := v.(string)
+	return s
+}
+
 func requiredInt64(record map[string]any, field string) (int64, error) {
 	value, ok := record[field]
 	if !ok {

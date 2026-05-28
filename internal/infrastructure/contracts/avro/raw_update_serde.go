@@ -65,6 +65,7 @@ func (s *RawUpdateSerDe) Encode(ctx context.Context, topic string, event contrac
 		"linkUrl":     event.LinkURL,
 		"description": event.Description,
 		"author":      event.Author,
+		"created_at":  event.CreatedAt,
 		"tgChatIds":   event.TgChatIDs,
 	}
 
@@ -131,6 +132,7 @@ func rawLinkUpdateEventFromNative(native any) (contracts.RawLinkUpdateEvent, err
 		LinkURL:     linkURL,
 		Description: description,
 		Author:      author,
+		CreatedAt:   optionalString(record, "created_at"),
 		TgChatIDs:   chatIDs,
 	}, nil
 }

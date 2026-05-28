@@ -294,11 +294,13 @@ func (h *CheckLinkUpdatesHandler) sendLinkUpdates(
 	for i := range changes {
 		message := formatLinkUpdateMessage(link, &changes[i])
 		if err := h.updateSender.SendLinkUpdate(ctx, ports.LinkUpdate{
-			ID:      link.ID,
-			LinkURL: link.URL,
-			Message: message,
-			Author:  changes[i].Author,
-			ChatIDs: chatIDs,
+			ID:        link.ID,
+			LinkURL:   linkChangeURL(link, &changes[i]),
+			Message:   message,
+			Author:    changes[i].Author,
+			Preview:   changes[i].Preview,
+			CreatedAt: formatLinkUpdateTime(changes[i].CreatedAt),
+			ChatIDs:   chatIDs,
 		}); err != nil {
 			return sentUpdates, fmt.Errorf("send link update: %w", err)
 		}

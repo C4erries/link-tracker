@@ -15,6 +15,9 @@ type ProcessedUpdate struct {
 	Description string
 	TgChatIDs   []int64
 	Priority    Priority
+	Author      string
+	CreatedAt   string
+	LinkURL     string
 }
 
 type ProcessedUpdatePublisher interface {

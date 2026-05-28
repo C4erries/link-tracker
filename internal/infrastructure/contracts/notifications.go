@@ -29,6 +29,7 @@ type RawLinkUpdateEvent struct {
 	LinkURL     string  `json:"linkUrl"`
 	Description string  `json:"description"`
 	Author      string  `json:"author"`
+	CreatedAt   string  `json:"created_at"`
 	TgChatIDs   []int64 `json:"tgChatIds"`
 }
 
@@ -37,6 +38,9 @@ type ProcessedLinkUpdateEvent struct {
 	Description string  `json:"description"`
 	TgChatIDs   []int64 `json:"tgChatIds"`
 	Priority    string  `json:"priority"` // LOW | NORMAL | HIGH
+	Author      string  `json:"author"`
+	CreatedAt   string  `json:"created_at"`
+	LinkURL     string  `json:"link_url"`
 }
 
 var validProcessedPriorities = map[string]struct{}{
@@ -51,6 +55,9 @@ func (e *ProcessedLinkUpdateEvent) Normalize() {
 	}
 
 	e.Description = strings.TrimSpace(e.Description)
+	e.Author = strings.TrimSpace(e.Author)
+	e.CreatedAt = strings.TrimSpace(e.CreatedAt)
+	e.LinkURL = strings.TrimSpace(e.LinkURL)
 	if e.Priority == "" {
 		e.Priority = "NORMAL"
 	}
