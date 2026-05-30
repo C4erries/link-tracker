@@ -6,6 +6,7 @@
     {"name": "linkId",      "type": "long"},
     {"name": "linkUrl",     "type": "string"},
     {"name": "description", "type": "string"},
+    {"name": "title",       "type": "string", "default": ""},
     {"name": "author",      "type": "string", "default": ""},
     {"name": "created_at",  "type": "string", "default": ""},
     {"name": "kind",        "type": "string", "default": ""},

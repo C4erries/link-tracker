@@ -7,6 +7,7 @@
     {"name": "description", "type": "string"},
     {"name": "tgChatIds",   "type": {"type": "array", "items": "long"}},
     {"name": "priority",    "type": {"type": "enum", "name": "Priority", "symbols": ["LOW", "MEDIUM", "HIGH"]}, "default": "MEDIUM"},
+    {"name": "title",       "type": "string", "default": ""},
     {"name": "author",      "type": "string", "default": ""},
     {"name": "created_at",  "type": "string", "default": ""},
     {"name": "link_url",    "type": "string", "default": ""},

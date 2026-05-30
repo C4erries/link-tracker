@@ -80,6 +80,18 @@ func TestRawUpdateSerDeRoundTrip(t *testing.T) {
 				TgChatIDs:   []int64{2001},
 			},
 		},
+		{
+			name:  "with title round-trips correctly",
+			topic: "link.raw-updates",
+			event: contracts.RawLinkUpdateEvent{
+				LinkID:      8,
+				LinkURL:     "https://github.com/org/repo/issues/42",
+				Description: "issue body",
+				Title:       "Add feature X",
+				Author:      "octocat",
+				TgChatIDs:   []int64{3001},
+			},
+		},
 	}
 
 	for _, tt := range testCases {

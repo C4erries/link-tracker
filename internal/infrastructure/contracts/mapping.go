@@ -57,6 +57,7 @@ func LinkUpdateToRawEvent(update ports.LinkUpdate) RawLinkUpdateEvent {
 		LinkID:      MapLinkID(update.ID),
 		LinkURL:     update.LinkURL,
 		Description: update.Preview,
+		Title:       update.Title,
 		Author:      update.Author,
 		CreatedAt:   update.CreatedAt,
 		Kind:        update.Kind,
@@ -93,7 +94,7 @@ func ProcessedEventToNotifyLinkUpdateCommand(event ProcessedLinkUpdateEvent) com
 
 func formatProcessedMessage(event ProcessedLinkUpdateEvent) string {
 	if event.Author == "" && event.CreatedAt == "" && event.LinkURL == "" &&
-		event.Kind == "" && event.Source == "" {
+		event.Kind == "" && event.Source == "" && event.Title == "" {
 		return event.Description
 	}
 
@@ -101,7 +102,7 @@ func formatProcessedMessage(event ProcessedLinkUpdateEvent) string {
 }
 
 func buildStructuredMessage(event ProcessedLinkUpdateEvent) string {
-	const maxParts = 6
+	const maxParts = 7
 	parts := make([]string, 0, maxParts)
 
 	if event.Source != "" {
@@ -109,6 +110,9 @@ func buildStructuredMessage(event ProcessedLinkUpdateEvent) string {
 	}
 	if event.Kind != "" {
 		parts = append(parts, "Тип: "+labelOrRaw(kindLabels, event.Kind))
+	}
+	if event.Title != "" {
+		parts = append(parts, "Заголовок: "+event.Title)
 	}
 	if event.CreatedAt != "" {
 		parts = append(parts, "Дата: "+event.CreatedAt)

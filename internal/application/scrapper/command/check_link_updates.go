@@ -299,6 +299,7 @@ func (h *CheckLinkUpdatesHandler) sendLinkUpdates(
 			Message:   message,
 			Author:    changes[i].Author,
 			Preview:   changes[i].Preview,
+			Title:     changes[i].Title,
 			CreatedAt: formatLinkUpdateTime(changes[i].CreatedAt),
 			Kind:      string(changes[i].Kind),
 			Source:    string(link.Source),

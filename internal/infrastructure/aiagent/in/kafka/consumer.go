@@ -55,6 +55,7 @@ func (h rawUpdateHandler) Handle(ctx context.Context, event contracts.RawLinkUpd
 		LinkID:      event.LinkID,
 		URL:         event.LinkURL,
 		Description: event.Description,
+		Title:       event.Title,
 		Author:      event.Author,
 		CreatedAt:   event.CreatedAt,
 		Kind:        event.Kind,

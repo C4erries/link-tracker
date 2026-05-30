@@ -84,6 +84,7 @@ func (p *Publisher) Publish(ctx context.Context, update ports.ProcessedUpdate) e
 	event := contracts.ProcessedLinkUpdateEvent{
 		LinkID:      update.LinkID,
 		Description: update.Description,
+		Title:       update.Title,
 		TgChatIDs:   update.TgChatIDs,
 		Priority:    string(update.Priority),
 		Author:      update.Author,

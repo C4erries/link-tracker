@@ -83,6 +83,7 @@ func (s *ProcessedUpdateSerDe) Encode(ctx context.Context, topic string, event c
 	native := map[string]any{
 		"linkId":      event.LinkID,
 		"description": event.Description,
+		"title":       event.Title,
 		"tgChatIds":   event.TgChatIDs,
 		"priority":    priority,
 		"author":      event.Author,
@@ -152,6 +153,7 @@ func processedLinkUpdateEventFromNative(native any) (contracts.ProcessedLinkUpda
 	return contracts.ProcessedLinkUpdateEvent{
 		LinkID:      linkID,
 		Description: description,
+		Title:       optionalString(record, "title"),
 		TgChatIDs:   chatIDs,
 		Priority:    priority,
 		Author:      optionalString(record, "author"),

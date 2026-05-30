@@ -22,6 +22,7 @@ type LinkUpdate struct {
 	Message   string
 	Author    string
 	Preview   string
+	Title     string
 	CreatedAt string
 	Kind      string
 	Source    string

@@ -13,6 +13,7 @@ const (
 type ProcessedUpdate struct {
 	LinkID      int64
 	Description string
+	Title       string
 	TgChatIDs   []int64
 	Priority    Priority
 	Author      string

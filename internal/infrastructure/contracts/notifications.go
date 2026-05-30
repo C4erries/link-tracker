@@ -28,6 +28,7 @@ type RawLinkUpdateEvent struct {
 	LinkID      int64   `json:"linkId"`
 	LinkURL     string  `json:"linkUrl"`
 	Description string  `json:"description"`
+	Title       string  `json:"title"`
 	Author      string  `json:"author"`
 	CreatedAt   string  `json:"created_at"`
 	Kind        string  `json:"kind"`
@@ -38,6 +39,7 @@ type RawLinkUpdateEvent struct {
 type ProcessedLinkUpdateEvent struct {
 	LinkID      int64   `json:"linkId"`
 	Description string  `json:"description"`
+	Title       string  `json:"title"`
 	TgChatIDs   []int64 `json:"tgChatIds"`
 	Priority    string  `json:"priority"` // LOW | MEDIUM | HIGH
 	Author      string  `json:"author"`
@@ -59,6 +61,7 @@ func (e *ProcessedLinkUpdateEvent) Normalize() {
 	}
 
 	e.Description = strings.TrimSpace(e.Description)
+	e.Title = strings.TrimSpace(e.Title)
 	e.Author = strings.TrimSpace(e.Author)
 	e.CreatedAt = strings.TrimSpace(e.CreatedAt)
 	e.LinkURL = strings.TrimSpace(e.LinkURL)

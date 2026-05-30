@@ -14,6 +14,7 @@ type RawLinkUpdate struct {
 	LinkID      int64
 	URL         string
 	Description string
+	Title       string
 	Author      string
 	CreatedAt   string
 	Kind        string
@@ -46,7 +47,7 @@ func NewProcessRawUpdateHandler(
 }
 
 func (h *ProcessRawUpdateHandler) Handle(ctx context.Context, update RawLinkUpdate) error {
-	result := h.filter.Apply(update.Description, update.Author)
+	result := h.filter.Apply(update.Title, update.Description, update.Author)
 	if !result.Passed {
 		h.logger.DebugContext(ctx, "update filtered out",
 			slog.String("reason", string(result.Reason)),
@@ -78,6 +79,7 @@ func (h *ProcessRawUpdateHandler) Handle(ctx context.Context, update RawLinkUpda
 	if err := h.publisher.Publish(ctx, ports.ProcessedUpdate{
 		LinkID:      update.LinkID,
 		Description: description,
+		Title:       update.Title,
 		TgChatIDs:   update.TgChatIDs,
 		Priority:    ports.PriorityMedium,
 		Author:      update.Author,

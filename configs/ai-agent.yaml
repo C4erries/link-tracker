@@ -46,10 +46,10 @@ summarization:
     prompt: "Summarize the following update in 2-3 sentences"
   sources:
     github_repo:
-      provider: "gemini"
+      provider: "truncate"
       prompt: "You are a software engineer reviewing a GitHub update (PR or Issue). Summarize the key change in 2-3 sentences, focusing on what was changed and why. Be concise and technical."
     stackoverflow_question:
-      provider: "gemini"
+      provider: "truncate"
       prompt: "You are a developer reviewing a StackOverflow update. Summarize the answer or comment in 2-3 sentences, capturing the core solution or insight."
 
 cache:

@@ -82,6 +82,7 @@ func TestProcessedEventToNotifyLinkUpdateCommand(t *testing.T) {
 		got := contracts.ProcessedEventToNotifyLinkUpdateCommand(contracts.ProcessedLinkUpdateEvent{
 			LinkID:      10,
 			Description: "release v1.2.3",
+			Title:       "Fix critical bug",
 			TgChatIDs:   []int64{11, 22},
 			Priority:    "HIGH",
 			Author:      "octocat",
@@ -92,7 +93,7 @@ func TestProcessedEventToNotifyLinkUpdateCommand(t *testing.T) {
 		})
 
 		assert.Equal(t, botcommand.NotifyLinkUpdateCommand{
-			Message: "Источник: GitHub\nТип: Issue\nДата: 2026-05-28T10:00:00Z\nАвтор: octocat\nКонтент: release v1.2.3\nURL: https://github.com/user/repo/issues/1",
+			Message: "Источник: GitHub\nТип: Issue\nЗаголовок: Fix critical bug\nДата: 2026-05-28T10:00:00Z\nАвтор: octocat\nКонтент: release v1.2.3\nURL: https://github.com/user/repo/issues/1",
 			ChatIDs: []domain.ChatID{11, 22},
 		}, got)
 	})
@@ -128,6 +129,23 @@ func TestProcessedEventToNotifyLinkUpdateCommand(t *testing.T) {
 		assert.Equal(t, botcommand.NotifyLinkUpdateCommand{
 			Message: "release v1.2.3",
 			ChatIDs: []domain.ChatID{11, 22},
+		}, got)
+	})
+
+	t.Run("title-only renders structured message, not plain fallback", func(t *testing.T) {
+		t.Parallel()
+
+		got := contracts.ProcessedEventToNotifyLinkUpdateCommand(contracts.ProcessedLinkUpdateEvent{
+			LinkID:      10,
+			Description: "some body",
+			Title:       "My Issue Title",
+			TgChatIDs:   []int64{1},
+			Priority:    "MEDIUM",
+		})
+
+		assert.Equal(t, botcommand.NotifyLinkUpdateCommand{
+			Message: "Заголовок: My Issue Title\nКонтент: some body",
+			ChatIDs: []domain.ChatID{1},
 		}, got)
 	})
 }
