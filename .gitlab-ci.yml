@@ -4,11 +4,18 @@ variables:
   GO_LINTER_VERSION: "v2.10"
   GOLANG_IMAGE: golang:${GO_VERSION}-alpine
   GOPATH: "$CI_PROJECT_DIR/.go"
+  GOMODCACHE: "$CI_PROJECT_DIR/.go/pkg/mod"
+  GOCACHE: "$CI_PROJECT_DIR/.cache/go-build"
   GITLAB_DOCKER_PROXY: gitlab.education.tbank.ru:443/backend-academy-go-2025/lecture-materials/dependency_proxy/containers
 
 cache:
+  key:
+    files:
+      - go.sum
   paths:
     - .go/pkg/mod/
+    - .cache/go-build/
+  policy: pull-push
 
 stages:
   - lint
@@ -18,17 +25,22 @@ stages:
 lint:
   stage: lint
   image: golangci/golangci-lint:${GO_LINTER_VERSION}-alpine
+  cache: []
+  before_script:
+    - go mod download
   script:
-    - golangci-lint run -c .golangci.yml --timeout=5m
+    - golangci-lint run -c .golangci.yml --timeout=10m
   rules:
     - when: always
 
 test:
   stage: test
   image: ${GOLANG_IMAGE}
-  script:
+  before_script:
     - apk add --no-cache gcc musl-dev
-    - go test -race -coverprofile=coverage.out $(go list ./... | grep -v '/test$')
+    - go mod download
+  script:
+    - go test -v -coverpkg='gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/...' -race -count=1 -coverprofile=coverage.out $(go list ./... | grep -v 'integration/testcontainers')
     - go tool cover -func=coverage.out
   coverage: '/total:\s+\(statements\)\s+(\d+.\d+)%/'
   rules:
@@ -43,6 +55,7 @@ integration_test:
     DOCKER_TLS_CERTDIR: "/certs"
     DOCKER_TLS_VERIFY: 1
     DOCKER_CERT_PATH: "$DOCKER_TLS_CERTDIR/client"
+    TESTCONTAINERS_RYUK_DISABLED: "true"
   tags:
     - dind
   services:
@@ -55,8 +68,9 @@ integration_test:
     - until wget -q --spider https://proxy.golang.org 2>/dev/null; do echo "Waiting for network..."; sleep 2; done
     - go mod download
     - for i in 1 2 3 4 5; do echo "$CI_JOB_TOKEN" | docker login gitlab.education.tbank.ru:443 -u gitlab-ci-token --password-stdin && break || echo "Login attempt $i failed..." && sleep 5; done
+    - docker pull confluentinc/confluent-local:8.1.2
   script:
-    - go test -race -tags=integration -count=1 ./internal/integration/testcontainers/...
+    - go test -race -tags=integration -count=1 -timeout=15m ./internal/integration/testcontainers/...
   rules:
     - when: always
 
