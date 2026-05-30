@@ -8,6 +8,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/aiagent/command"
@@ -128,7 +129,69 @@ func TestProcessRawUpdate_Filtered_SubmitNotCalled(t *testing.T) {
 	require.Empty(t, sub.all())
 }
 
-// TC-3.4: keyword in description → HIGH priority submitted.
+// TC-3.5: URL from RawLinkUpdate flows through to ProcessedUpdate.LinkURL.
+func TestProcessRawUpdate_URL_PropagatedToLinkURL(t *testing.T) {
+	t.Parallel()
+
+	summarizer := portsmocks.NewSourceSummarizer(t)
+	sub := &captureSubmitter{}
+	h := command.NewProcessRawUpdateHandler(newPassPipeline(), summarizer, defaultPrioritizer(), sub, testSummarizeThreshold, noopLogger())
+
+	err := h.Handle(context.Background(), command.RawLinkUpdate{
+		LinkID:      5,
+		Description: "short",
+		URL:         "https://github.com/user/repo/issues/42",
+		TgChatIDs:   []int64{1},
+	})
+
+	require.NoError(t, err)
+	require.Len(t, sub.all(), 1)
+	assert.Equal(t, "https://github.com/user/repo/issues/42", sub.all()[0].LinkURL)
+}
+
+// TC-3.6: keyword in Title → HIGH priority, even when Description is neutral.
+func TestProcessRawUpdate_Title_DrivesPriority(t *testing.T) {
+	t.Parallel()
+
+	p := prioritizer.New(prioritizer.Rules{HighKeywords: []string{"critical"}})
+	summarizer := portsmocks.NewSourceSummarizer(t)
+	sub := &captureSubmitter{}
+
+	h := command.NewProcessRawUpdateHandler(newPassPipeline(), summarizer, p, sub, testSummarizeThreshold, noopLogger())
+	err := h.Handle(context.Background(), command.RawLinkUpdate{
+		LinkID:      6,
+		Title:       "critical fix",
+		Description: "plain body",
+		TgChatIDs:   []int64{1},
+	})
+
+	require.NoError(t, err)
+	require.Len(t, sub.all(), 1)
+	assert.Equal(t, prioritizer.PriorityHigh, sub.all()[0].Priority)
+}
+
+// TC-3.7: keyword in Description body does NOT override neutral Title.
+func TestProcessRawUpdate_NoisyBody_DoesNotEscalate(t *testing.T) {
+	t.Parallel()
+
+	p := prioritizer.New(prioritizer.Rules{HighKeywords: []string{"critical"}})
+	summarizer := portsmocks.NewSourceSummarizer(t)
+	sub := &captureSubmitter{}
+
+	h := command.NewProcessRawUpdateHandler(newPassPipeline(), summarizer, p, sub, testSummarizeThreshold, noopLogger())
+	err := h.Handle(context.Background(), command.RawLinkUpdate{
+		LinkID:      7,
+		Title:       "regular update",
+		Description: "maybe critical",
+		TgChatIDs:   []int64{1},
+	})
+
+	require.NoError(t, err)
+	require.Len(t, sub.all(), 1)
+	assert.Equal(t, prioritizer.PriorityMedium, sub.all()[0].Priority)
+}
+
+// TC-3.4: keyword in description → HIGH priority submitted (fallback when Title is empty).
 func TestProcessRawUpdate_HighKeyword_PriorityHigh(t *testing.T) {
 	t.Parallel()
 

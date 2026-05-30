@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"strings"
 	"unicode/utf8"
 
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/aiagent/ports"
@@ -68,7 +69,11 @@ func (h *ProcessRawUpdateHandler) Handle(ctx context.Context, update RawLinkUpda
 		return nil
 	}
 
-	priority := h.classifier.Classify(update.Description)
+	classifyText := update.Title
+	if strings.TrimSpace(classifyText) == "" {
+		classifyText = update.Description
+	}
+	priority := h.classifier.Classify(classifyText)
 
 	description := update.Description
 	descRunes := utf8.RuneCountInString(description)
@@ -99,6 +104,7 @@ func (h *ProcessRawUpdateHandler) Handle(ctx context.Context, update RawLinkUpda
 		Priority:    priority,
 		Author:      update.Author,
 		CreatedAt:   update.CreatedAt,
+		LinkURL:     update.URL,
 		Kind:        update.Kind,
 		Source:      update.Source,
 	})

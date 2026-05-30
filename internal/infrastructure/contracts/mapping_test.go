@@ -152,4 +152,27 @@ func TestProcessedEventToNotifyLinkUpdateCommand(t *testing.T) {
 			ChatIDs:  []domain.ChatID{1},
 		}, got)
 	})
+
+	t.Run("grouped event renders header + body without Контент prefix", func(t *testing.T) {
+		t.Parallel()
+
+		got := contracts.ProcessedEventToNotifyLinkUpdateCommand(contracts.ProcessedLinkUpdateEvent{
+			LinkID:      10,
+			Description: "1. Fix A\n   body A\n   https://github.com/repo/1\n\n2. Fix B\n   body B\n   https://github.com/repo/2",
+			Source:      "github_repo",
+			Kind:        "issue",
+			TgChatIDs:   []int64{1},
+			Priority:    "HIGH",
+			Count:       2,
+		})
+
+		wantMsg := "Источник: GitHub\nТип: Issue\nОбновлений: 2\n\n" +
+			"1. Fix A\n   body A\n   https://github.com/repo/1\n\n2. Fix B\n   body B\n   https://github.com/repo/2"
+
+		assert.Equal(t, botcommand.NotifyLinkUpdateCommand{
+			Message:  wantMsg,
+			Priority: "HIGH",
+			ChatIDs:  []domain.ChatID{1},
+		}, got)
+	})
 }

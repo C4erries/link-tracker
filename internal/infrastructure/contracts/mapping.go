@@ -1,6 +1,7 @@
 package contracts
 
 import (
+	"fmt"
 	"strings"
 
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/bot/command"
@@ -94,12 +95,42 @@ func ProcessedEventToNotifyLinkUpdateCommand(event ProcessedLinkUpdateEvent) com
 }
 
 func formatProcessedMessage(event ProcessedLinkUpdateEvent) string {
+	if event.Count > 1 {
+		return buildGroupedMessage(event)
+	}
 	if event.Author == "" && event.CreatedAt == "" && event.LinkURL == "" &&
 		event.Kind == "" && event.Source == "" && event.Title == "" {
 		return event.Description
 	}
 
 	return buildStructuredMessage(event)
+}
+
+func buildGroupedMessage(event ProcessedLinkUpdateEvent) string {
+	const maxParts = 8
+	parts := make([]string, 0, maxParts)
+
+	if event.Source != "" {
+		parts = append(parts, "Источник: "+labelOrRaw(sourceLabels, event.Source))
+	}
+	if event.Kind != "" {
+		parts = append(parts, "Тип: "+labelOrRaw(kindLabels, event.Kind))
+	}
+	if event.Title != "" {
+		parts = append(parts, "Заголовок: "+event.Title)
+	}
+	if event.CreatedAt != "" {
+		parts = append(parts, "Дата: "+event.CreatedAt)
+	}
+	if event.Author != "" {
+		parts = append(parts, "Автор: "+event.Author)
+	}
+	if event.LinkURL != "" {
+		parts = append(parts, "URL: "+event.LinkURL)
+	}
+	parts = append(parts, fmt.Sprintf("Обновлений: %d", event.Count))
+
+	return strings.Join(parts, "\n") + "\n\n" + event.Description
 }
 
 func buildStructuredMessage(event ProcessedLinkUpdateEvent) string {

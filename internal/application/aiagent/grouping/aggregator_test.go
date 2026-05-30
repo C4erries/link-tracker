@@ -125,10 +125,11 @@ func TestAggregator_GroupsWithinWindow(t *testing.T) {
 
 	got := waitForCount(t, pub, 1)
 	require.Len(t, got, 1)
-	assert.Equal(t, "1. alpha\n2. beta\n3. gamma", got[0].Description)
+	assert.Equal(t, "1. alpha\n\n2. beta\n\n3. gamma", got[0].Description)
 	assert.Equal(t, prioritizer.PriorityHigh, got[0].Priority)
 	assert.Equal(t, []int64{chatID}, got[0].TgChatIDs)
 	assert.Equal(t, int64(1), got[0].LinkID)
+	assert.Equal(t, 3, got[0].Count)
 }
 
 // TC-2.2
@@ -195,8 +196,9 @@ func TestAggregator_FlushOnMaxSize(t *testing.T) {
 
 	got := waitForCount(t, pub, 1)
 	require.Len(t, got, 1)
-	assert.Equal(t, "1. first\n2. second", got[0].Description)
+	assert.Equal(t, "1. first\n\n2. second", got[0].Description)
 	assert.Equal(t, prioritizer.PriorityHigh, got[0].Priority)
+	assert.Equal(t, 2, got[0].Count)
 }
 
 func TestAggregator_CloseFlushesRemainder(t *testing.T) {
@@ -350,6 +352,83 @@ func TestAggregator_PreservesMetadataOnMultiChatBroadcast(t *testing.T) {
 		assert.Equal(t, "issue", g.Kind)
 		assert.Equal(t, "github_repo", g.Source)
 	}
+}
+
+func TestAggregator_SubmitPreservesTitleAndLinkURL(t *testing.T) {
+	t.Parallel()
+
+	pub := &recordingPublisher{}
+	clk := &fakeClock{}
+	agg := grouping.NewWithTimer(grouping.Config{Window: time.Minute}, pub, noopLogger(), clk.NewTimer)
+
+	ctx := context.Background()
+	agg.Submit(ctx, ports.ProcessedUpdate{
+		LinkID:      55,
+		Description: "body",
+		Title:       "My Title",
+		LinkURL:     "https://github.com/user/repo/issues/1",
+		TgChatIDs:   []int64{1001},
+		Priority:    prioritizer.PriorityMedium,
+	})
+
+	clk.waitForTimers(t, 1)
+	clk.fireAll()
+
+	got := waitForCount(t, pub, 1)
+	require.Len(t, got, 1)
+	assert.Equal(t, "My Title", got[0].Title)
+	assert.Equal(t, "https://github.com/user/repo/issues/1", got[0].LinkURL)
+}
+
+func TestAggregator_GroupedHoistsCommonFields(t *testing.T) {
+	t.Parallel()
+
+	pub := &recordingPublisher{}
+	clk := &fakeClock{}
+	agg := grouping.NewWithTimer(grouping.Config{Window: time.Minute}, pub, noopLogger(), clk.NewTimer)
+
+	ctx := context.Background()
+	const chatID = int64(7001)
+
+	agg.Submit(ctx, ports.ProcessedUpdate{
+		LinkID:      1,
+		Description: "first fix",
+		Title:       "Fix A",
+		LinkURL:     "https://github.com/repo/issues/1",
+		Source:      "github_repo",
+		Kind:        "issue",
+		TgChatIDs:   []int64{chatID},
+		Priority:    prioritizer.PriorityLow,
+	})
+	agg.Submit(ctx, ports.ProcessedUpdate{
+		LinkID:      2,
+		Description: "second fix",
+		Title:       "Fix B",
+		LinkURL:     "https://github.com/repo/issues/2",
+		Source:      "github_repo",
+		Kind:        "issue",
+		TgChatIDs:   []int64{chatID},
+		Priority:    prioritizer.PriorityHigh,
+	})
+
+	clk.waitForTimers(t, 1)
+	clk.fireAll()
+
+	got := waitForCount(t, pub, 1)
+	require.Len(t, got, 1)
+	g := got[0]
+
+	assert.Equal(t, "github_repo", g.Source)
+	assert.Equal(t, "issue", g.Kind)
+	assert.Empty(t, g.Title)
+	assert.Equal(t, 2, g.Count)
+
+	assert.Contains(t, g.Description, "1. Fix A")
+	assert.Contains(t, g.Description, "first fix")
+	assert.Contains(t, g.Description, "2. Fix B")
+	assert.Contains(t, g.Description, "second fix")
+	assert.Contains(t, g.Description, "https://github.com/repo/issues/1")
+	assert.Contains(t, g.Description, "https://github.com/repo/issues/2")
 }
 
 // --- helpers ------------------------------------------------------------------

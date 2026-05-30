@@ -159,11 +159,12 @@ func TestAIAgentGroupingE2E(t *testing.T) {
 
 	assert.Equal(t, []int64{targetChat}, got.TgChatIDs)
 	assert.Equal(t, "HIGH", got.Priority)
-	for i, line := range strings.Split(got.Description, "\n") {
-		assert.True(t, strings.HasPrefix(line, fmt.Sprintf("%d. ", i+1)),
-			"line %d should be numbered, got %q", i+1, line)
+	blocks := strings.Split(strings.TrimSpace(got.Description), "\n\n")
+	assert.Equal(t, 3, len(blocks), "expected 3 item blocks")
+	for i, block := range blocks {
+		assert.True(t, strings.HasPrefix(block, fmt.Sprintf("%d. ", i+1)),
+			"block %d should start with number, got %q", i+1, block)
 	}
-	assert.Equal(t, 3, len(strings.Split(got.Description, "\n")), "expected 3 numbered lines")
 	assert.Contains(t, got.Description, "critical security fix")
 
 	extraCtx, extraCancel := context.WithTimeout(ctx, 1500*time.Millisecond)

@@ -103,6 +103,16 @@ func TestProcessedUpdateSerDeRoundTrip(t *testing.T) {
 				Priority:    "HIGH",
 			},
 		},
+		{
+			name: "count round-trips correctly",
+			event: contracts.ProcessedLinkUpdateEvent{
+				LinkID:      6,
+				Description: "1. fix A\n\n2. fix B",
+				TgChatIDs:   []int64{1},
+				Priority:    "MEDIUM",
+				Count:       2,
+			},
+		},
 	}
 
 	for _, tt := range testCases {
@@ -131,11 +141,17 @@ func TestProcessedUpdateSerDeRoundTrip(t *testing.T) {
 				wantPriority = "MEDIUM"
 			}
 
+			wantCount := tt.event.Count
+			if wantCount < 1 {
+				wantCount = 1
+			}
+
 			assert.Equal(t, tt.event.LinkID, got.LinkID)
 			assert.Equal(t, tt.event.Description, got.Description)
 			assert.Equal(t, tt.event.Title, got.Title)
 			assert.Equal(t, tt.event.TgChatIDs, got.TgChatIDs)
 			assert.Equal(t, wantPriority, got.Priority)
+			assert.Equal(t, wantCount, got.Count)
 		})
 	}
 }

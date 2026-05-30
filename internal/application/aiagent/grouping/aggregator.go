@@ -100,19 +100,9 @@ func (a *Aggregator) Submit(ctx context.Context, upd ports.ProcessedUpdate) {
 		default:
 		}
 
-		msg := submitMsg{
-			chatID: chatID,
-			upd: ports.ProcessedUpdate{
-				LinkID:      upd.LinkID,
-				Description: upd.Description,
-				TgChatIDs:   []int64{chatID},
-				Priority:    upd.Priority,
-				Author:      upd.Author,
-				CreatedAt:   upd.CreatedAt,
-				Kind:        upd.Kind,
-				Source:      upd.Source,
-			},
-		}
+		perChat := upd
+		perChat.TgChatIDs = []int64{chatID}
+		msg := submitMsg{chatID: chatID, upd: perChat}
 		select {
 		case a.submitCh <- msg:
 		case <-a.closeCh:
@@ -237,17 +227,30 @@ func (a *Aggregator) publish(ctx context.Context, chatID int64, updates []ports.
 	if len(updates) == 1 {
 		merged = updates[0]
 	} else {
-		lines := make([]string, len(updates))
+		commonSource := commonField(updates, func(u ports.ProcessedUpdate) string { return u.Source })
+		commonKind := commonField(updates, func(u ports.ProcessedUpdate) string { return u.Kind })
+		commonTitle := commonField(updates, func(u ports.ProcessedUpdate) string { return u.Title })
+		commonAuthor := commonField(updates, func(u ports.ProcessedUpdate) string { return u.Author })
+		commonCreatedAt := commonField(updates, func(u ports.ProcessedUpdate) string { return u.CreatedAt })
+		commonLinkURL := commonField(updates, func(u ports.ProcessedUpdate) string { return u.LinkURL })
+
 		prio := prioritizer.PriorityLow
-		for i, u := range updates {
-			lines[i] = fmt.Sprintf("%d. %s", i+1, u.Description)
+		for _, u := range updates {
 			prio = prioritizer.MaxPriority(prio, u.Priority)
 		}
+
 		merged = ports.ProcessedUpdate{
 			LinkID:      updates[0].LinkID,
-			Description: strings.Join(lines, "\n"),
+			Description: buildGroupedBody(updates, commonTitle, commonAuthor, commonCreatedAt, commonLinkURL),
 			TgChatIDs:   []int64{chatID},
 			Priority:    prio,
+			Source:      commonSource,
+			Kind:        commonKind,
+			Title:       commonTitle,
+			Author:      commonAuthor,
+			CreatedAt:   commonCreatedAt,
+			LinkURL:     commonLinkURL,
+			Count:       len(updates),
 		}
 	}
 
@@ -259,4 +262,53 @@ func (a *Aggregator) publish(ctx context.Context, chatID int64, updates []ports.
 		return fmt.Errorf("publish processed update: %w", err)
 	}
 	return nil
+}
+
+func commonField(updates []ports.ProcessedUpdate, fn func(ports.ProcessedUpdate) string) string {
+	if len(updates) == 0 {
+		return ""
+	}
+	first := fn(updates[0])
+	if first == "" {
+		return ""
+	}
+	for _, u := range updates[1:] {
+		if fn(u) != first {
+			return ""
+		}
+	}
+	return first
+}
+
+func buildGroupedBody(updates []ports.ProcessedUpdate, commonTitle, commonAuthor, commonCreatedAt, commonLinkURL string) string {
+	blocks := make([]string, 0, len(updates))
+	for i, u := range updates {
+		var lines []string
+
+		if u.Title != "" && u.Title != commonTitle {
+			lines = append(lines, fmt.Sprintf("%d. %s", i+1, u.Title))
+			if u.Description != "" {
+				lines = append(lines, "   "+u.Description)
+			}
+		} else {
+			lines = append(lines, fmt.Sprintf("%d. %s", i+1, u.Description))
+		}
+
+		var meta []string
+		if u.CreatedAt != "" && u.CreatedAt != commonCreatedAt {
+			meta = append(meta, u.CreatedAt)
+		}
+		if u.Author != "" && u.Author != commonAuthor {
+			meta = append(meta, u.Author)
+		}
+		if u.LinkURL != "" && u.LinkURL != commonLinkURL {
+			meta = append(meta, u.LinkURL)
+		}
+		if len(meta) > 0 {
+			lines = append(lines, "   "+strings.Join(meta, " · "))
+		}
+
+		blocks = append(blocks, strings.Join(lines, "\n"))
+	}
+	return strings.Join(blocks, "\n\n")
 }

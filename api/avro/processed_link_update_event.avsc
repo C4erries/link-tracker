@@ -12,6 +12,7 @@
     {"name": "created_at",  "type": "string", "default": ""},
     {"name": "link_url",    "type": "string", "default": ""},
     {"name": "kind",        "type": "string", "default": ""},
-    {"name": "source",      "type": "string", "default": ""}
+    {"name": "source",      "type": "string", "default": ""},
+    {"name": "count",       "type": "int",    "default": 1}
   ]
 }

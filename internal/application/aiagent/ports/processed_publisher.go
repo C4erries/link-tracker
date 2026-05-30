@@ -17,6 +17,7 @@ type ProcessedUpdate struct {
 	LinkURL     string
 	Kind        string
 	Source      string
+	Count       int
 }
 
 type ProcessedUpdatePublisher interface {

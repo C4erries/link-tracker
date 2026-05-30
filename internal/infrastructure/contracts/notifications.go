@@ -47,6 +47,7 @@ type ProcessedLinkUpdateEvent struct {
 	LinkURL     string  `json:"link_url"`
 	Kind        string  `json:"kind"`
 	Source      string  `json:"source"`
+	Count       int     `json:"count"`
 }
 
 var validProcessedPriorities = map[string]struct{}{
@@ -69,6 +70,9 @@ func (e *ProcessedLinkUpdateEvent) Normalize() {
 	e.Source = strings.TrimSpace(e.Source)
 	if e.Priority == "" {
 		e.Priority = "MEDIUM"
+	}
+	if e.Count < 1 {
+		e.Count = 1
 	}
 }
 

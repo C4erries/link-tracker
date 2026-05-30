@@ -55,6 +55,30 @@ func TestProcessedLinkUpdateEventNormalize(t *testing.T) {
 		event.Normalize()
 		assert.Equal(t, "HIGH", event.Priority)
 	})
+
+	t.Run("count zero defaults to 1", func(t *testing.T) {
+		t.Parallel()
+		event := contracts.ProcessedLinkUpdateEvent{
+			Description: "update",
+			TgChatIDs:   []int64{1},
+			Priority:    "MEDIUM",
+			Count:       0,
+		}
+		event.Normalize()
+		assert.Equal(t, 1, event.Count)
+	})
+
+	t.Run("count already set is preserved", func(t *testing.T) {
+		t.Parallel()
+		event := contracts.ProcessedLinkUpdateEvent{
+			Description: "update",
+			TgChatIDs:   []int64{1},
+			Priority:    "MEDIUM",
+			Count:       3,
+		}
+		event.Normalize()
+		assert.Equal(t, 3, event.Count)
+	})
 }
 
 func TestProcessedLinkUpdateEventValidate(t *testing.T) {

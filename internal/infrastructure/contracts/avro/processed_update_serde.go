@@ -80,6 +80,11 @@ func (s *ProcessedUpdateSerDe) Encode(ctx context.Context, topic string, event c
 		return nil, fmt.Errorf("register avro schema for topic=%s: %w", topic, err)
 	}
 
+	count := event.Count
+	if count < 1 {
+		count = 1
+	}
+
 	native := map[string]any{
 		"linkId":      event.LinkID,
 		"description": event.Description,
@@ -91,6 +96,7 @@ func (s *ProcessedUpdateSerDe) Encode(ctx context.Context, topic string, event c
 		"link_url":    event.LinkURL,
 		"kind":        event.Kind,
 		"source":      event.Source,
+		"count":       int32(count),
 	}
 
 	avroPayload, err := s.writerCodec.BinaryFromNative(nil, native)
@@ -150,6 +156,13 @@ func processedLinkUpdateEventFromNative(native any) (contracts.ProcessedLinkUpda
 		return contracts.ProcessedLinkUpdateEvent{}, fmt.Errorf("%w: %q", ErrAvroPriorityInvalid, priority)
 	}
 
+	count := 1
+	if v, exists := record["count"]; exists {
+		if n, isInt := v.(int32); isInt && n >= 1 {
+			count = int(n)
+		}
+	}
+
 	return contracts.ProcessedLinkUpdateEvent{
 		LinkID:      linkID,
 		Description: description,
@@ -161,5 +174,6 @@ func processedLinkUpdateEventFromNative(native any) (contracts.ProcessedLinkUpda
 		LinkURL:     optionalString(record, "link_url"),
 		Kind:        optionalString(record, "kind"),
 		Source:      optionalString(record, "source"),
+		Count:       count,
 	}, nil
 }
