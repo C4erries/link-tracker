@@ -255,21 +255,35 @@ func (c *SchemaRegistryClient) doJSONRequest(
 	endpoint string,
 	body []byte,
 ) ([]byte, error) {
-	reader := bytes.NewReader(body)
 	if body == nil {
-		reader = bytes.NewReader([]byte{})
+		body = []byte{}
 	}
 
-	req, err := http.NewRequestWithContext(ctx, method, endpoint, reader)
+	buildReq := func() (*http.Request, error) {
+		req, err := http.NewRequestWithContext(ctx, method, endpoint, bytes.NewReader(body))
+		if err != nil {
+			return nil, err
+		}
+		req.Header.Set("Accept", "application/vnd.schemaregistry.v1+json")
+		req.Header.Set("Content-Type", "application/vnd.schemaregistry.v1+json")
+		return req, nil
+	}
+
+	req, err := buildReq()
 	if err != nil {
 		return nil, fmt.Errorf("schema registry: build request: %w", err)
 	}
 
-	req.Header.Set("Accept", "application/vnd.schemaregistry.v1+json")
-	req.Header.Set("Content-Type", "application/vnd.schemaregistry.v1+json")
-
 	// #nosec G704 -- request URL is built from validated Schema Registry base URL and fixed API paths.
 	resp, err := c.httpClient.Do(req)
+	if err != nil && errors.Is(err, io.EOF) {
+		// Stale keep-alive connection. retry once with a fresh request.
+		req, err = buildReq()
+		if err != nil {
+			return nil, fmt.Errorf("schema registry: build request: %w", err)
+		}
+		resp, err = c.httpClient.Do(req)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("schema registry: do request: %w", err)
 	}
