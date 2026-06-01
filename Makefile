@@ -19,6 +19,9 @@ PROTO_FILES := $(wildcard api/grpc/*/v1/*.proto)
 GO_MODULE := $(shell go list -m)
 COMPOSE := docker compose
 COMPOSE_ENV_FILE :=
+ENV_FILE ?= .env
+ENV_EXAMPLE ?= .env.example
+ENV_GENERATED ?= .env.generated
 GOLANGCI_LINT_VERSION ?= v2.10
 MOCKERY_VERSION ?= v3.7.0
 CPU_COUNT ?= $(shell getconf _NPROCESSORS_ONLN 2>/dev/null || nproc 2>/dev/null || echo 4)
@@ -109,8 +112,21 @@ lint:
 	@golangci-lint -v run --fix ./...
 
 .PHONY: up
-up:
-	@$(COMPOSE) $(COMPOSE_ENV_FILE) up --build
+up: env-generate
+	@$(COMPOSE) --env-file $(ENV_GENERATED) up --build
+
+# Build $(ENV_GENERATED): start from the committed $(ENV_EXAMPLE) defaults, then
+# override with whatever is set in $(ENV_FILE). Keep only secrets/overrides in
+# $(ENV_FILE) — everything else comes from the example. Keys present only in
+# $(ENV_FILE) are appended. $(ENV_GENERATED) is gitignored (may contain secrets).
+.PHONY: env-generate
+env-generate:
+	@if [ -f $(ENV_FILE) ]; then \
+		awk -F= 'NR==FNR{if($$0!~/^[ \t]*#/&&$$0~/=/){k=$$1;sub(/^[ \t]+/,"",k);sub(/[ \t]*$$/,"",k);o[k]=substr($$0,index($$0,"=")+1);ord[++m]=k}next} {if($$0!~/^[ \t]*#/&&$$0~/=/){k=$$1;sub(/^[ \t]+/,"",k);sub(/[ \t]*$$/,"",k);if(k in o){print k"="o[k];u[k]=1;next}}print} END{for(i=1;i<=m;i++){k=ord[i];if(!(k in u)){if(!h){print"";print"# --- extra overrides from $(ENV_FILE) ---";h=1}print k"="o[k]}}}' $(ENV_FILE) $(ENV_EXAMPLE) > $(ENV_GENERATED); \
+	else \
+		cp $(ENV_EXAMPLE) $(ENV_GENERATED); \
+	fi
+	@echo ">> $(ENV_GENERATED) built from $(ENV_EXAMPLE) + $(ENV_FILE)"
 
 .PHONY: generate-grpc
 generate-grpc:
