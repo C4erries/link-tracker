@@ -24,6 +24,7 @@ type Spec struct {
 	RunnerName      string
 	CanceledMessage string
 	HTTPServer      *nethttp.Server
+	MetricsServer   *nethttp.Server
 	GRPCServer      *grpc.Server
 	GRPCAddr        string
 	PreRun          RunFunc
@@ -44,6 +45,7 @@ func Run(baseLogger *slog.Logger, spec *Spec) error {
 	defer stop()
 
 	httpServerErrCh := startHTTPServer(spec.HTTPServer, stop)
+	metricsServerErrCh := startHTTPServer(spec.MetricsServer, stop)
 
 	grpcListener, grpcServerErrCh, err := startGRPCServer(spec.GRPCServer, spec.GRPCAddr, stop)
 	if err != nil {
@@ -60,10 +62,15 @@ func Run(baseLogger *slog.Logger, spec *Spec) error {
 	defer cancel()
 
 	shutdownHTTPServer(shutdownCtx, spec.HTTPServer, logger)
+	shutdownHTTPServer(shutdownCtx, spec.MetricsServer, logger)
 	shutdownGRPCServer(spec.GRPCServer, logger)
 
 	if httpErr := drainServerErr(httpServerErrCh); httpErr != nil {
 		return fmt.Errorf("http server run: %w", httpErr)
+	}
+
+	if metricsErr := drainServerErr(metricsServerErrCh); metricsErr != nil {
+		return fmt.Errorf("metrics server run: %w", metricsErr)
 	}
 
 	if grpcErr := drainServerErr(grpcServerErrCh); grpcErr != nil {

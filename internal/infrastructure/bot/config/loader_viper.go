@@ -53,6 +53,7 @@ var botConfigKeys = []string{
 	"reliability.circuit_breaker.failure_rate_threshold",
 	"reliability.circuit_breaker.open_state_timeout_ms",
 	"reliability.circuit_breaker.half_open_max_calls",
+	"metrics.addr",
 }
 
 func loadWithViper() (Config, error) {
@@ -98,6 +99,7 @@ func setBotDefaults(v *viper.Viper) {
 	v.SetDefault("notifications.kafka.schema_registry_url", DefaultNotificationsKafkaSchemaRegistryURL)
 	setReliabilityDefaults(v)
 	setRateLimitDefaults(v)
+	v.SetDefault("metrics.addr", DefaultMetricsAddr)
 }
 
 func setReliabilityDefaults(v *viper.Viper) {

@@ -85,6 +85,7 @@ func TestLoad(t *testing.T) {
 				},
 			},
 			Reliability: defaultReliability(),
+			Metrics:     config.MetricsConfig{Addr: config.DefaultMetricsAddr},
 			Storage: config.StorageConfig{
 				Session: config.SessionStorageConfig{
 					TTL:     config.DefaultSessionTTL,
@@ -180,6 +181,7 @@ http:
 				},
 			},
 			Reliability: defaultReliability(),
+			Metrics:     config.MetricsConfig{Addr: config.DefaultMetricsAddr},
 		}, got)
 	})
 

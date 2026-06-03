@@ -1,0 +1,42 @@
+# PromQL examples for link-tracker dashboards
+
+# --- RED dashboard ---
+
+# Request rate (req/s) for a service
+sum(rate(api_requests_total{job="scrapper"}[1m]))
+
+# Request duration p50/p95/p99 for API scope
+histogram_quantile(0.50, sum by(le)(rate(request_duration_ms_total_bucket{job="scrapper",scope="api"}[5m])))
+histogram_quantile(0.95, sum by(le)(rate(request_duration_ms_total_bucket{job="scrapper",scope="api"}[5m])))
+histogram_quantile(0.99, sum by(le)(rate(request_duration_ms_total_bucket{job="scrapper",scope="api"}[5m])))
+
+# Resident memory (bytes)
+process_resident_memory_bytes{job="scrapper"}
+
+# Goroutine count
+go_goroutines{job="scrapper"}
+
+# --- Business metrics dashboard ---
+
+# Bot commands per second
+sum(rate(command_requests_total{job="bot"}[1m]))
+
+# Active tracked links by source domain
+links_on_track_total{job="scrapper"}
+
+# Sent notifications per second
+sum(rate(sent_notification_total{job="bot"}[1m]))
+
+# External metadata scrape p50/p95/p99 per source domain
+histogram_quantile(0.50, sum by(le,scope_type)(rate(request_duration_ms_total_bucket{job="scrapper",scope="external_source"}[5m])))
+histogram_quantile(0.95, sum by(le,scope_type)(rate(request_duration_ms_total_bucket{job="scrapper",scope="external_source"}[5m])))
+
+# Bot command handler p50/p95/p99 per command type
+histogram_quantile(0.50, sum by(le,scope_type)(rate(command_duration_ms_total_bucket{job="bot",scope="command_handler"}[5m])))
+histogram_quantile(0.95, sum by(le,scope_type)(rate(command_duration_ms_total_bucket{job="bot",scope="command_handler"}[5m])))
+
+# DB operation p95 per operation
+histogram_quantile(0.95, sum by(le,scope_type)(rate(request_duration_ms_total_bucket{job="scrapper",scope="database"}[5m])))
+
+# Scrapper→bot call p95 per method
+histogram_quantile(0.95, sum by(le,scope_type)(rate(command_duration_ms_total_bucket{job="bot",scope="scrapper_sync_api"}[5m])))

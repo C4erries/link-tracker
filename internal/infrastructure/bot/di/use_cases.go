@@ -5,9 +5,10 @@ import (
 
 	app "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/bot/command"
-	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/bot/ports"
+	botports "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/bot/ports"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/bot/query"
 	telegramclient "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/bot/clients/telegram"
+	botmetrics "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/bot/metrics"
 	telegramout "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/bot/out/telegram"
 )
 
@@ -23,9 +24,9 @@ type botUseCases struct {
 }
 
 func newBotUseCases(
-	trackRepository ports.TrackRepository,
+	trackRepository botports.TrackRepository,
 	transactor app.Transactor,
-	scrapperGateway ports.ScrapperGateway,
+	scrapperGateway botports.ScrapperGateway,
 	trackedLinksQueryGateway query.TrackedLinksQueryGateway,
 ) (botUseCases, error) {
 	startTrack, err := command.NewStartTrackHandler(trackRepository, transactor)
@@ -89,13 +90,18 @@ func newBotUseCases(
 	}, nil
 }
 
-func newNotifyLinkUpdateUseCase(client *telegramclient.Client) (*command.NotifyLinkUpdateHandler, error) {
+func newNotifyLinkUpdateUseCase(client *telegramclient.Client, m *botmetrics.Metrics) (*command.NotifyLinkUpdateHandler, error) {
 	notifier, err := telegramout.NewNotifier(client)
 	if err != nil {
 		return nil, fmt.Errorf("create telegram notifier: %w", err)
 	}
 
-	useCase, err := command.NewNotifyLinkUpdateHandler(notifier)
+	var sender botports.NotificationSender = notifier
+	if m != nil {
+		sender = telegramout.NewNotifierDecorator(notifier, m)
+	}
+
+	useCase, err := command.NewNotifyLinkUpdateHandler(sender)
 	if err != nil {
 		return nil, fmt.Errorf("create notify link update use case: %w", err)
 	}

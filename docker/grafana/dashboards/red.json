@@ -1,0 +1,106 @@
+{
+  "title": "RED Metrics",
+  "uid": "red-metrics",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "templating": {
+    "list": [
+      {
+        "name": "job",
+        "type": "query",
+        "label": "Service",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "definition": "label_values(go_info{instance!~\"pushgateway.*\"}, job)",
+        "query": "label_values(go_info{instance!~\"pushgateway.*\"}, job)",
+        "refresh": 2,
+        "multi": false,
+        "includeAll": false
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Request Rate (req/s)",
+      "description": "Incoming requests per second for job=$job",
+      "type": "timeseries",
+      "gridPos": { "x": 0, "y": 0, "w": 8, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "sum(rate(api_requests_total{job=~\"$job\"}[1m]))",
+          "legendFormat": "rate"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Error Rate (req/s)",
+      "description": "5xx / gRPC error responses per second",
+      "type": "timeseries",
+      "gridPos": { "x": 8, "y": 0, "w": 8, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "sum(rate(api_requests_total{job=~\"$job\",source=~\"http\"}[1m]))",
+          "legendFormat": "errors"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Request Duration Percentiles (ms)",
+      "description": "p50 / p95 / p99 of API call duration",
+      "type": "timeseries",
+      "gridPos": { "x": 16, "y": 0, "w": 8, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.50, sum by(le)(rate(request_duration_ms_total_bucket{job=~\"$job\",scope=\"api\"}[5m])))",
+          "legendFormat": "p50"
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum by(le)(rate(request_duration_ms_total_bucket{job=~\"$job\",scope=\"api\"}[5m])))",
+          "legendFormat": "p95"
+        },
+        {
+          "expr": "histogram_quantile(0.99, sum by(le)(rate(request_duration_ms_total_bucket{job=~\"$job\",scope=\"api\"}[5m])))",
+          "legendFormat": "p99"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Resident Memory (bytes)",
+      "description": "process_resident_memory_bytes and go heap",
+      "type": "timeseries",
+      "gridPos": { "x": 0, "y": 8, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "process_resident_memory_bytes{job=~\"$job\"}",
+          "legendFormat": "RSS"
+        },
+        {
+          "expr": "go_memstats_heap_inuse_bytes{job=~\"$job\"}",
+          "legendFormat": "heap_inuse"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Goroutines",
+      "description": "go_goroutines",
+      "type": "timeseries",
+      "gridPos": { "x": 12, "y": 8, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "go_goroutines{job=~\"$job\"}",
+          "legendFormat": "goroutines"
+        }
+      ]
+    }
+  ]
+}

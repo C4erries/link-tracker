@@ -32,7 +32,7 @@ FROM runtime-base AS bot
 COPY --from=build-bot /out/bot /app/bot
 COPY --chown=app:app configs/bot.yaml /app/configs/bot.yaml
 
-EXPOSE 8080
+EXPOSE 8080 8011
 
 ENTRYPOINT ["/app/bot"]
 
@@ -54,7 +54,7 @@ FROM runtime-base AS bot-prebuilt
 COPY --chown=app:app .integration/bin/bot /app/bot
 COPY --chown=app:app configs/bot.yaml /app/configs/bot.yaml
 
-EXPOSE 8080
+EXPOSE 8080 8011
 
 ENTRYPOINT ["/app/bot"]
 

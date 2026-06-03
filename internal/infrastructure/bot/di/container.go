@@ -12,13 +12,17 @@ import (
 
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/bot/config"
 	telegram "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/bot/in/telegram"
+	botmetrics "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/bot/metrics"
 	memoryout "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/bot/out/memory"
+	scrapperout "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/bot/out/scrapper"
 	appruntime "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/runtime"
+	pkgmetrics "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/pkg/metrics"
 )
 
 type BotContainer struct {
 	run                    appruntime.RunFunc
 	HTTPServer             *nethttp.Server
+	MetricsServer          *nethttp.Server
 	GRPCServer             *grpc.Server
 	GRPCAddr               string
 	scrapperReadinessCheck ScrapperReadinessChecker
@@ -39,6 +43,9 @@ func NewBotContainer(baseLogger *slog.Logger) (*BotContainer, error) {
 		return nil, fmt.Errorf("load config: %w", err)
 	}
 
+	reg := pkgmetrics.NewRegistry()
+	m := botmetrics.New(reg)
+
 	storage := memoryout.NewInMemoryStorage(cfg.Storage.Session.TTL, cfg.Storage.Session.MaxSize)
 	transactor := memoryout.NewNoopTransactor()
 	trackRepository := memoryout.NewTrackRepository(storage)
@@ -48,7 +55,9 @@ func NewBotContainer(baseLogger *slog.Logger) (*BotContainer, error) {
 		return nil, err
 	}
 
-	useCases, err := newBotUseCases(trackRepository, transactor, scrapperDeps.gateway, scrapperDeps.trackedLinksQueryGateway)
+	instrumentedGateway := scrapperout.NewGatewayDecorator(scrapperDeps.gateway, scrapperDeps.trackedLinksQueryGateway, m)
+
+	useCases, err := newBotUseCases(trackRepository, transactor, instrumentedGateway, instrumentedGateway)
 	if err != nil {
 		return nil, err
 	}
@@ -58,7 +67,11 @@ func NewBotContainer(baseLogger *slog.Logger) (*BotContainer, error) {
 		return nil, err
 	}
 
-	dispatcher, err := telegram.NewDispatcher(baseLogger.With(slog.String("component", "dispatcher")), registry)
+	dispatcher, err := telegram.NewDispatcher(
+		baseLogger.With(slog.String("component", "dispatcher")),
+		registry,
+		telegram.WithDispatcherMetrics(m),
+	)
 	if err != nil {
 		return nil, fmt.Errorf("create dispatcher: %w", err)
 	}
@@ -68,7 +81,7 @@ func NewBotContainer(baseLogger *slog.Logger) (*BotContainer, error) {
 		return nil, err
 	}
 
-	notifyLinkUpdateUseCase, err := newNotifyLinkUpdateUseCase(client)
+	notifyLinkUpdateUseCase, err := newNotifyLinkUpdateUseCase(client, m)
 	if err != nil {
 		return nil, err
 	}
@@ -90,9 +103,12 @@ func NewBotContainer(baseLogger *slog.Logger) (*BotContainer, error) {
 	run := appruntime.ComposeRunFuncs(runner.Run, incomingTransport.run)
 	closeFn := appruntime.JoinClosers(scrapperDeps.closeFn, incomingTransport.closeFn)
 
+	metricsServer := pkgmetrics.NewServer(cfg.Metrics.Addr, reg)
+
 	return &BotContainer{
 		run:                    run,
 		HTTPServer:             incomingTransport.httpServer,
+		MetricsServer:          metricsServer,
 		GRPCServer:             incomingTransport.grpcServer,
 		GRPCAddr:               incomingTransport.grpcAddr,
 		scrapperReadinessCheck: scrapperDeps.readinessChecker,

@@ -10,6 +10,8 @@ import (
 )
 
 const (
+	DefaultMetricsAddr = ":8011"
+
 	DefaultPollTimeoutSec                      = 60
 	DefaultTelegramEnabled                     = true
 	DefaultScrapperBaseURL                     = "http://localhost:8081"
@@ -52,6 +54,11 @@ type Config struct {
 	Storage       StorageConfig       `mapstructure:"storage"`
 	Notifications NotificationsConfig `mapstructure:"notifications"`
 	Reliability   reliability.Config  `mapstructure:"reliability"`
+	Metrics       MetricsConfig       `mapstructure:"metrics"`
+}
+
+type MetricsConfig struct {
+	Addr string `mapstructure:"addr"`
 }
 
 type StorageConfig struct {

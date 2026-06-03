@@ -34,6 +34,7 @@ func run(baseLogger *slog.Logger) error {
 		RunnerName:      "runner",
 		CanceledMessage: "runner stopped: context canceled",
 		HTTPServer:      container.HTTPServer,
+		MetricsServer:   container.MetricsServer,
 		GRPCServer:      container.GRPCServer,
 		GRPCAddr:        container.GRPCAddr,
 		PreRun: func(ctx context.Context) error {

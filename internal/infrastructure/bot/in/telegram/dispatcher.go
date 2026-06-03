@@ -4,6 +4,9 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"time"
+
+	botmetrics "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/bot/metrics"
 )
 
 type Handler interface {
@@ -14,9 +17,16 @@ type Dispatcher struct {
 	registry      *CommandRegistry
 	logger        *slog.Logger
 	cancelHandler Handler
+	metrics       *botmetrics.Metrics
 }
 
-func NewDispatcher(logger *slog.Logger, registry *CommandRegistry) (*Dispatcher, error) {
+type DispatcherOption func(*Dispatcher)
+
+func WithDispatcherMetrics(m *botmetrics.Metrics) DispatcherOption {
+	return func(d *Dispatcher) { d.metrics = m }
+}
+
+func NewDispatcher(logger *slog.Logger, registry *CommandRegistry, opts ...DispatcherOption) (*Dispatcher, error) {
 	if logger == nil {
 		return nil, ErrLoggerNil
 	}
@@ -37,11 +47,25 @@ func NewDispatcher(logger *slog.Logger, registry *CommandRegistry) (*Dispatcher,
 		cancelHandler: cancelHandler,
 	}
 
+	for _, opt := range opts {
+		opt(dispatcher)
+	}
+
 	return dispatcher, nil
 }
 
 func (d *Dispatcher) Dispatch(ctx context.Context, im IncomingMessage) (OutgoingMessage, error) {
 	commandType := Parse(im.Text, d.registry)
+
+	if d.metrics != nil {
+		d.metrics.CommandRequests.WithLabelValues(string(commandType)).Inc()
+		start := time.Now()
+		defer func() {
+			d.metrics.CommandDurationMs.
+				WithLabelValues("command_handler", string(commandType)).
+				Observe(float64(time.Since(start).Milliseconds()))
+		}()
+	}
 
 	d.logger.Debug(
 		"incoming message",

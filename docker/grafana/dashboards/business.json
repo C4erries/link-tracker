@@ -1,0 +1,113 @@
+{
+  "title": "Business Metrics",
+  "uid": "business-metrics",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "Bot Commands/s",
+      "description": "Rate of Telegram commands received by the bot",
+      "type": "timeseries",
+      "gridPos": { "x": 0, "y": 0, "w": 8, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "sum(rate(command_requests_total{job=\"bot\"}[1m]))",
+          "legendFormat": "commands/s"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Active Links by Source",
+      "description": "links_on_track_total grouped by tracked_source",
+      "type": "timeseries",
+      "gridPos": { "x": 8, "y": 0, "w": 8, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "links_on_track_total{job=\"scrapper\"}",
+          "legendFormat": "{{ tracked_source }}"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Sent Notifications/s",
+      "description": "Rate of Telegram notifications sent to users",
+      "type": "timeseries",
+      "gridPos": { "x": 16, "y": 0, "w": 8, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "sum(rate(sent_notification_total{job=\"bot\"}[1m]))",
+          "legendFormat": "notifications/s"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "External Scrape Duration Percentiles (ms)",
+      "description": "p50/p95/p99 of metadata fetches per source domain",
+      "type": "timeseries",
+      "gridPos": { "x": 0, "y": 8, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.50, sum by(le,scope_type)(rate(request_duration_ms_total_bucket{job=\"scrapper\",scope=\"external_source\"}[5m])))",
+          "legendFormat": "p50 {{ scope_type }}"
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum by(le,scope_type)(rate(request_duration_ms_total_bucket{job=\"scrapper\",scope=\"external_source\"}[5m])))",
+          "legendFormat": "p95 {{ scope_type }}"
+        },
+        {
+          "expr": "histogram_quantile(0.99, sum by(le,scope_type)(rate(request_duration_ms_total_bucket{job=\"scrapper\",scope=\"external_source\"}[5m])))",
+          "legendFormat": "p99 {{ scope_type }}"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Command Handler Duration Percentiles (ms)",
+      "description": "p50/p95/p99 of bot command processing time",
+      "type": "timeseries",
+      "gridPos": { "x": 12, "y": 8, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.50, sum by(le,scope_type)(rate(command_duration_ms_total_bucket{job=\"bot\",scope=\"command_handler\"}[5m])))",
+          "legendFormat": "p50 {{ scope_type }}"
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum by(le,scope_type)(rate(command_duration_ms_total_bucket{job=\"bot\",scope=\"command_handler\"}[5m])))",
+          "legendFormat": "p95 {{ scope_type }}"
+        },
+        {
+          "expr": "histogram_quantile(0.99, sum by(le,scope_type)(rate(command_duration_ms_total_bucket{job=\"bot\",scope=\"command_handler\"}[5m])))",
+          "legendFormat": "p99 {{ scope_type }}"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "DB Operation Duration Percentiles (ms)",
+      "description": "p50/p95/p99 of scrapper database operations",
+      "type": "timeseries",
+      "gridPos": { "x": 0, "y": 16, "w": 24, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.50, sum by(le,scope_type)(rate(request_duration_ms_total_bucket{job=\"scrapper\",scope=\"database\"}[5m])))",
+          "legendFormat": "p50 {{ scope_type }}"
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum by(le,scope_type)(rate(request_duration_ms_total_bucket{job=\"scrapper\",scope=\"database\"}[5m])))",
+          "legendFormat": "p95 {{ scope_type }}"
+        }
+      ]
+    }
+  ]
+}
