@@ -39,10 +39,7 @@ func NewGaugeUpdaterRunFunc(
 func update(ctx context.Context, counter ActiveLinksCounter, m *Metrics, logger *slog.Logger) {
 	counts, err := counter.CountActiveLinksBySource(ctx)
 	if err != nil {
-		if logger != nil {
-			logger.Warn("links_on_track_total update failed", slog.String("error", err.Error()))
-		}
-
+		logger.Warn("links_on_track_total update failed", slog.String("error", err.Error()))
 		return
 	}
 
@@ -62,6 +59,8 @@ func sourceToLabel(source domain.LinkSource) string {
 		return "github"
 	case domain.LinkSourceStackOverflowQuestion:
 		return "stackoverflow"
+	case domain.LinkSourceUnknown:
+		return "unknown"
 	default:
 		return "unknown"
 	}

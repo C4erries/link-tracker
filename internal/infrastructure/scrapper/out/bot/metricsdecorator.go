@@ -2,6 +2,7 @@ package botout
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	appports "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/ports"
@@ -30,6 +31,8 @@ func (d *SenderDecorator) SendLinkUpdate(ctx context.Context, update appports.Li
 	d.metrics.RequestDurationMs.
 		WithLabelValues(d.scope, d.scopeType).
 		Observe(float64(time.Since(start).Milliseconds()))
-
-	return err
+	if err != nil {
+		return fmt.Errorf("send link update: %w", err)
+	}
+	return nil
 }

@@ -8,17 +8,12 @@ import (
 	scrappermetrics "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/scrapper/metrics"
 )
 
-type fetcherIface interface {
-	FetchLastUpdatedAt(ctx context.Context, link domain.TrackedLink) (time.Time, error)
-	ObserveChanges(ctx context.Context, link *domain.TrackedLink) (domain.LinkObservation, error)
-}
-
 type MetadataFetcherDecorator struct {
-	next    fetcherIface
+	next    *Fetcher
 	metrics *scrappermetrics.Metrics
 }
 
-func NewMetadataFetcherDecorator(fetcher fetcherIface, m *scrappermetrics.Metrics) *MetadataFetcherDecorator {
+func NewMetadataFetcherDecorator(fetcher *Fetcher, m *scrappermetrics.Metrics) *MetadataFetcherDecorator {
 	return &MetadataFetcherDecorator{next: fetcher, metrics: m}
 }
 
@@ -30,14 +25,11 @@ func (d *MetadataFetcherDecorator) FetchLastUpdatedAt(ctx context.Context, link 
 }
 
 func (d *MetadataFetcherDecorator) ObserveChanges(ctx context.Context, link *domain.TrackedLink) (domain.LinkObservation, error) {
-	if link == nil {
-		return d.next.ObserveChanges(ctx, link)
-	}
-
 	start := time.Now()
-	defer d.observe(link.Source, start)
+	obs, err := d.next.ObserveChanges(ctx, link)
+	d.observe(link.Source, start)
 
-	return d.next.ObserveChanges(ctx, link)
+	return obs, err
 }
 
 func (d *MetadataFetcherDecorator) observe(source domain.LinkSource, start time.Time) {
@@ -49,9 +41,11 @@ func (d *MetadataFetcherDecorator) observe(source domain.LinkSource, start time.
 func sourceToDomain(source domain.LinkSource) string {
 	switch source {
 	case domain.LinkSourceGithubRepo:
-		return "github.com"
+		return githubHost
 	case domain.LinkSourceStackOverflowQuestion:
-		return "stackoverflow.com"
+		return stackoverflowHost
+	case domain.LinkSourceUnknown:
+		return "unknown"
 	default:
 		return "unknown"
 	}

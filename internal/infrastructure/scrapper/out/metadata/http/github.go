@@ -216,7 +216,7 @@ func parseGitHubRepo(rawURL string) (string, string, error) {
 	}
 
 	host := strings.TrimPrefix(strings.ToLower(parsed.Hostname()), "www.")
-	if host != "github.com" {
+	if host != githubHost {
 		return "", "", fmt.Errorf("%w: github host=%q", ErrUnsupportedSource, host)
 	}
 

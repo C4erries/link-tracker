@@ -46,9 +46,7 @@ func NewBotContainer(baseLogger *slog.Logger) (*BotContainer, error) {
 	reg := pkgmetrics.NewRegistry()
 	m := botmetrics.New(reg)
 
-	storage := memoryout.NewInMemoryStorage(cfg.Storage.Session.TTL, cfg.Storage.Session.MaxSize)
-	transactor := memoryout.NewNoopTransactor()
-	trackRepository := memoryout.NewTrackRepository(storage)
+	trackRepository, transactor := newBotTrackRepository(&cfg)
 
 	scrapperDeps, err := newScrapperDependencies(&cfg)
 	if err != nil {
@@ -134,6 +132,11 @@ func (c *BotContainer) Close() error {
 	}
 
 	return c.closeFn()
+}
+
+func newBotTrackRepository(cfg *config.Config) (*memoryout.TrackRepository, *memoryout.NoopTransactor) {
+	storage := memoryout.NewInMemoryStorage(cfg.Storage.Session.TTL, cfg.Storage.Session.MaxSize)
+	return memoryout.NewTrackRepository(storage), memoryout.NewNoopTransactor()
 }
 
 func (c *BotContainer) WaitScrapperReady(ctx context.Context, logger *slog.Logger) error {

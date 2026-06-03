@@ -2,6 +2,7 @@ package telegram
 
 import (
 	"context"
+	"fmt"
 
 	botports "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/bot/ports"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/domain"
@@ -18,10 +19,9 @@ func NewNotifierDecorator(next botports.NotificationSender, m *botmetrics.Metric
 }
 
 func (d *NotifierDecorator) SendNotification(ctx context.Context, chatID domain.ChatID, text string) error {
-	err := d.next.SendNotification(ctx, chatID, text)
-	if err == nil {
-		d.metrics.SentNotifications.Inc()
+	if err := d.next.SendNotification(ctx, chatID, text); err != nil {
+		return fmt.Errorf("send notification: %w", err)
 	}
-
-	return err
+	d.metrics.SentNotifications.Inc()
+	return nil
 }

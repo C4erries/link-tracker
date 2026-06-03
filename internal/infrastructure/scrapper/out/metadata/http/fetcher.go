@@ -48,6 +48,9 @@ const (
 	maxErrorBodyBytes       = 4 * 1024
 	githubRepoSegments      = 2 // owner/repo
 	stackoverflowMinSegment = 2 // questions/<id>
+
+	githubHost        = "github.com"
+	stackoverflowHost = "stackoverflow.com"
 )
 
 type Fetcher struct {
@@ -209,11 +212,11 @@ func detectLinkSource(rawURL string) (domain.LinkSource, bool) {
 	segments := pathSegments(parsed.Path)
 
 	switch host {
-	case "github.com":
+	case githubHost:
 		if len(segments) == githubRepoSegments {
 			return domain.LinkSourceGithubRepo, true
 		}
-	case "stackoverflow.com":
+	case stackoverflowHost:
 		if len(segments) >= stackoverflowMinSegment && (segments[0] == "questions" || segments[0] == "q") {
 			if _, err = strconv.ParseInt(segments[1], 10, 64); err == nil {
 				return domain.LinkSourceStackOverflowQuestion, true

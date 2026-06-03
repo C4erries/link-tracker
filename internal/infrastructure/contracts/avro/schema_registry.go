@@ -262,7 +262,7 @@ func (c *SchemaRegistryClient) doJSONRequest(
 	buildReq := func() (*http.Request, error) {
 		req, err := http.NewRequestWithContext(ctx, method, endpoint, bytes.NewReader(body))
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("build schema registry request: %w", err)
 		}
 		req.Header.Set("Accept", "application/vnd.schemaregistry.v1+json")
 		req.Header.Set("Content-Type", "application/vnd.schemaregistry.v1+json")

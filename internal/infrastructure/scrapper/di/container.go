@@ -6,10 +6,12 @@ import (
 	"fmt"
 	"log/slog"
 	nethttp "net/http"
-	"time"
 
 	"google.golang.org/grpc"
 
+	"time"
+
+	app "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application"
 	appruntime "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/runtime"
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/scrapper/config"
 	scrappermetrics "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/scrapper/metrics"
@@ -39,6 +41,43 @@ type ScrapperContainer struct {
 	closeFn    func() error
 }
 
+type scrapperDataLayer struct {
+	repo       *postgresout.RepositoryDecorator
+	fetcher    *metadatahttp.MetadataFetcherDecorator
+	rawRepo    scrapperRepository
+	transactor app.Transactor
+	closeFn    func() error
+}
+
+func newInstrumentedDataLayer(cfg *config.Config, m *scrappermetrics.Metrics) (scrapperDataLayer, error) {
+	repository, transactor, closeFn, err := newRepository(context.Background(), cfg)
+	if err != nil {
+		return scrapperDataLayer{}, err
+	}
+
+	rawFetcher, err := newMetadataFetcher(cfg)
+	if err != nil {
+		_ = closeFn()
+		return scrapperDataLayer{}, err
+	}
+
+	return scrapperDataLayer{
+		repo:       postgresout.NewRepositoryDecorator(repository, m),
+		fetcher:    metadatahttp.NewMetadataFetcherDecorator(rawFetcher, m),
+		rawRepo:    repository,
+		transactor: transactor,
+		closeFn:    closeFn,
+	}, nil
+}
+
+func buildComposedRun(runner SchedulerRunner, rawRepo scrapperRepository, cfg *config.Config, m *scrappermetrics.Metrics, logger *slog.Logger) func(context.Context) error {
+	if counter, ok := rawRepo.(scrappermetrics.ActiveLinksCounter); ok {
+		interval := time.Duration(cfg.Scheduler.CheckIntervalSec) * time.Second
+		return appruntime.ComposeRunFuncs(runner.Run, scrappermetrics.NewGaugeUpdaterRunFunc(counter, m, interval, logger))
+	}
+	return runner.Run
+}
+
 func NewScrapperContainer(baseLogger *slog.Logger) (*ScrapperContainer, error) {
 	if baseLogger == nil {
 		return nil, errors.New("base logger is nil")
@@ -52,54 +91,44 @@ func NewScrapperContainer(baseLogger *slog.Logger) (*ScrapperContainer, error) {
 	reg := pkgmetrics.NewRegistry()
 	m := scrappermetrics.New(reg)
 
-	repository, transactor, repositoryCloseFn, err := newRepository(context.Background(), &cfg)
+	dataLayer, err := newInstrumentedDataLayer(&cfg, m)
 	if err != nil {
 		return nil, err
 	}
 
-	instrumentedRepo := postgresout.NewRepositoryDecorator(repository, m)
-
-	rawMetadataFetcher, err := newMetadataFetcher(&cfg)
+	useCases, err := newScrapperUseCases(dataLayer.repo, dataLayer.fetcher)
 	if err != nil {
-		_ = repositoryCloseFn()
-		return nil, err
-	}
-
-	instrumentedFetcher := metadatahttp.NewMetadataFetcherDecorator(rawMetadataFetcher, m)
-
-	useCases, err := newScrapperUseCases(instrumentedRepo, instrumentedFetcher)
-	if err != nil {
-		_ = repositoryCloseFn()
+		_ = dataLayer.closeFn()
 		return nil, err
 	}
 
 	responseCache, responseCacheCloseFn, err := newResponseCache(&cfg.Cache)
 	if err != nil {
-		_ = repositoryCloseFn()
+		_ = dataLayer.closeFn()
 		return nil, err
 	}
 
 	incomingTransport, err := newScrapperIncomingTransport(baseLogger, &cfg, useCases, responseCache, reg, m)
 	if err != nil {
-		_ = appruntime.JoinClosers(repositoryCloseFn, responseCacheCloseFn)()
+		_ = appruntime.JoinClosers(dataLayer.closeFn, responseCacheCloseFn)()
 		return nil, err
 	}
 
 	// Raw (undecorated) repository is required here because newBotSenderDependencies
 	// does type assertions for outbox transport (repository.(appports.LinkUpdateSender))
-	botSenderDeps, err := newBotSenderDependencies(baseLogger, &cfg, repository)
+	botSenderDeps, err := newBotSenderDependencies(baseLogger, &cfg, dataLayer.rawRepo)
 	if err != nil {
-		_ = appruntime.JoinClosers(repositoryCloseFn, responseCacheCloseFn)()
+		_ = appruntime.JoinClosers(dataLayer.closeFn, responseCacheCloseFn)()
 		return nil, err
 	}
 
 	scope, scopeType := outgoingSenderLabels(&cfg)
 	instrumentedSender := botout.NewSenderDecorator(botSenderDeps.sender, m, scope, scopeType)
 
-	checkLinkUpdatesUseCase, err := newCheckLinkUpdatesUseCase(instrumentedRepo, transactor, instrumentedFetcher, instrumentedSender)
+	checkLinkUpdatesUseCase, err := newCheckLinkUpdatesUseCase(dataLayer.repo, dataLayer.transactor, dataLayer.fetcher, instrumentedSender)
 	if err != nil {
-		_ = appruntime.JoinClosers(repositoryCloseFn, responseCacheCloseFn, botSenderDeps.closeFn)()
-		return nil, err
+		_ = appruntime.JoinClosers(dataLayer.closeFn, responseCacheCloseFn, botSenderDeps.closeFn)()
+		return nil, fmt.Errorf("create check link updates use case: %w", err)
 	}
 
 	// Raw repository is required here too: newSchedulerRunner does
@@ -108,26 +137,21 @@ func NewScrapperContainer(baseLogger *slog.Logger) (*ScrapperContainer, error) {
 		baseLogger,
 		&cfg,
 		checkLinkUpdatesUseCase,
-		repository,
+		dataLayer.rawRepo,
 	)
 	if err != nil {
-		_ = appruntime.JoinClosers(repositoryCloseFn, responseCacheCloseFn, botSenderDeps.closeFn)()
+		_ = appruntime.JoinClosers(dataLayer.closeFn, responseCacheCloseFn, botSenderDeps.closeFn)()
 		return nil, fmt.Errorf("create scheduler runner: %w", err)
 	}
 
-	composedRun := schedulerRunner.Run
-	if counter, ok := repository.(scrappermetrics.ActiveLinksCounter); ok {
-		gaugeInterval := time.Duration(cfg.Scheduler.CheckIntervalSec) * time.Second
-		gaugeUpdaterFn := scrappermetrics.NewGaugeUpdaterRunFunc(counter, m, gaugeInterval, baseLogger)
-		composedRun = appruntime.ComposeRunFuncs(schedulerRunner.Run, gaugeUpdaterFn)
-	}
+	composedRun := buildComposedRun(schedulerRunner, dataLayer.rawRepo, &cfg, m, baseLogger)
 
 	return &ScrapperContainer{
 		HTTPServer: incomingTransport.httpServer,
 		GRPCServer: incomingTransport.grpcServer,
 		GRPCAddr:   incomingTransport.grpcAddr,
 		Runner:     &runFuncRunner{fn: composedRun},
-		closeFn:    appruntime.JoinClosers(repositoryCloseFn, responseCacheCloseFn, botSenderDeps.closeFn, schedulerCloseFn),
+		closeFn:    appruntime.JoinClosers(dataLayer.closeFn, responseCacheCloseFn, botSenderDeps.closeFn, schedulerCloseFn),
 	}, nil
 }
 

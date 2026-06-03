@@ -331,7 +331,7 @@ func parseStackOverflowQuestionID(rawURL string) (int64, error) {
 	}
 
 	host := strings.TrimPrefix(strings.ToLower(parsed.Hostname()), "www.")
-	if host != "stackoverflow.com" {
+	if host != stackoverflowHost {
 		return 0, fmt.Errorf("%w: stackoverflow host=%q", ErrUnsupportedSource, host)
 	}
 

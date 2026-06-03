@@ -2,22 +2,11 @@ package middleware
 
 import (
 	"net/http"
-	"strconv"
 	"strings"
 	"time"
 
 	scrappermetrics "gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/infrastructure/scrapper/metrics"
 )
-
-type statusRecorder struct {
-	http.ResponseWriter
-	status int
-}
-
-func (r *statusRecorder) WriteHeader(code int) {
-	r.status = code
-	r.ResponseWriter.WriteHeader(code)
-}
 
 func RecordHTTPMetrics(m *scrappermetrics.Metrics) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
@@ -29,14 +18,11 @@ func RecordHTTPMetrics(m *scrappermetrics.Metrics) func(http.Handler) http.Handl
 
 			m.APIRequests.WithLabelValues("http").Inc()
 
-			rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
 			start := time.Now()
+			next.ServeHTTP(w, r)
 
-			next.ServeHTTP(rec, r)
-
-			elapsedMs := float64(time.Since(start).Milliseconds())
-			scopeType := pathToScopeType(r.URL.Path)
-			m.RequestDurationMs.WithLabelValues("api", scopeType).Observe(elapsedMs)
+			m.RequestDurationMs.WithLabelValues("api", pathToScopeType(r.URL.Path)).
+				Observe(float64(time.Since(start).Milliseconds()))
 		})
 	}
 }
@@ -48,11 +34,7 @@ func pathToScopeType(path string) string {
 		return "root"
 	}
 
-	seg := strings.SplitN(cleaned, "/", 2)[0]
+	seg, _, _ := strings.Cut(cleaned, "/")
 
 	return strings.ReplaceAll(strings.ToLower(seg), "-", "_")
-}
-
-func (r *statusRecorder) StatusCode() string {
-	return strconv.Itoa(r.status)
 }

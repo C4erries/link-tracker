@@ -9,6 +9,11 @@ import (
 	"gitlab.education.tbank.ru/backend-academy-go-2025/homeworks/link-tracker/internal/application/scrapper/query"
 )
 
+type scrapperMetadataFetcher interface {
+	appports.LinkMetadataFetcher
+	appports.LinkChangeObserver
+}
+
 type scrapperUseCases struct {
 	registerChat   *command.RegisterChatHandler
 	unregisterChat *command.UnregisterChatHandler
